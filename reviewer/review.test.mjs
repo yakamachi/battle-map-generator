@@ -1,0 +1,353 @@
+// Tests review.sh without calling the model: `claude` is a stub on PATH that records how it was
+// called and prints a canned result. git, jq and the script itself are real. Each case runs on a
+// throwaway git repo, never on this checkout. The real model is checked by check.sh.
+//
+// Run: node --test reviewer/review.test.mjs
+import { test, describe, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REVIEWER_DIR = dirname(fileURLToPath(import.meta.url));
+
+const REVIEW = {
+  implementationCorrectness: 8,
+  idiomaticity: 8,
+  complexity: 9,
+  testRiskCoverage: 7,
+  documentation: 8,
+  securitySafety: 10,
+  verdict: "pass",
+  summary: "Looks good.",
+};
+const success = (review) => ({ is_error: false, subtype: "success", structured_output: review });
+
+const RULE_FILES = {
+  "AGENTS.md": "ROOT-RULES",
+  "context/foundation/lessons.md": "LESSONS-RULES",
+  "api/AGENTS.md": "API-RULES",
+  "web/AGENTS.md": "WEB-RULES",
+  "e2e/AGENTS.md": "E2E-RULES",
+};
+
+let dir, repo, calls, temp;
+
+function git(cwd, ...args) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout;
+}
+
+function write(root, files) {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+}
+
+function initRepo(root, files) {
+  mkdirSync(root, { recursive: true });
+  git(root, "init", "-q", "-b", "main");
+  git(root, "config", "user.email", "test@example.com");
+  git(root, "config", "user.name", "Reviewer Test");
+  write(root, files);
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "baseline");
+  git(root, "switch", "-q", "-c", "change");
+}
+
+function commit(root, files) {
+  write(root, files);
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "change");
+}
+
+function diffFor(...paths) {
+  return paths
+    .map((p) => `diff --git a/${p} b/${p}\n--- a/${p}\n+++ b/${p}\n@@ -1 +1 @@\n-old\n+new\n`)
+    .join("");
+}
+
+// result: an object is printed as JSON, a string as it is.
+function review(args, { env = {}, input = "", result = success(REVIEW), exit = 0, sleep = 0, cwd = repo } = {}) {
+  writeFileSync(join(calls, "result"), typeof result === "string" ? result : JSON.stringify(result));
+  return spawnSync(join(repo, "reviewer", "review.sh"), args, {
+    cwd,
+    input,
+    encoding: "utf8",
+    env: {
+      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+      HOME: dir,
+      TMPDIR: temp,
+      CALLS: calls,
+      STUB_EXIT: String(exit),
+      STUB_SLEEP: String(sleep),
+      ...env,
+    },
+  });
+}
+
+const called = () => existsSync(join(calls, "args"));
+const recorded = (name) => readFileSync(join(calls, name), "utf8");
+const claudeArgs = () => recorded("args").split("\0").slice(0, -1);
+
+function assertNoReview(r, code, message) {
+  assert.equal(r.status, code, r.stderr);
+  assert.equal(r.stdout, "", "stdout must stay empty when there is no review");
+  assert.match(r.stderr, message);
+}
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "reviewer-")));
+  repo = join(dir, "repo");
+  calls = join(dir, "calls");
+  temp = join(dir, "tmp");
+  for (const d of [calls, temp, join(dir, "bin")]) mkdirSync(d);
+  writeFileSync(
+    join(dir, "bin", "claude"),
+    `#!/usr/bin/env bash
+printf '%s\\0' "$@" >"$CALLS/args"
+env >"$CALLS/env"
+pwd -P >"$CALLS/cwd"
+cat >"$CALLS/stdin"
+while [ $# -gt 0 ]; do
+  [ "$1" = "--system-prompt-file" ] && cat "$2" >"$CALLS/system"
+  shift
+done
+sleep "$STUB_SLEEP"
+cat "$CALLS/result"
+exit "$STUB_EXIT"
+`,
+  );
+  chmodSync(join(dir, "bin", "claude"), 0o755);
+  // Copied before the baseline commit, so the reviewer itself is not part of the reviewed change.
+  cpSync(REVIEWER_DIR, join(repo, "reviewer"), { recursive: true });
+  initRepo(repo, { ...RULE_FILES, "api/Maps/A.cs": "old\n", "web/app/a.ts": "old\n" });
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe("project rules", () => {
+  const cases = [
+    ["api only", ["api/Maps/A.cs"], ["API-RULES"]],
+    ["API tests only", ["api.Tests/ATests.cs"], ["API-RULES"]],
+    ["web only", ["web/app/a.ts"], ["WEB-RULES"]],
+    ["e2e only", ["e2e/tests/a.spec.ts"], ["E2E-RULES"]],
+    ["api and web", ["api/Maps/A.cs", "web/app/a.ts"], ["API-RULES", "WEB-RULES"]],
+    ["neither side", ["compose.yaml"], []],
+    ["a nested folder named like a side", ["docs/web/a.md"], []],
+  ];
+  for (const [name, paths, sideRules] of cases) {
+    test(name, () => {
+      const r = review(["--diff", "-"], { input: diffFor(...paths) });
+      assert.equal(r.status, 0, r.stderr);
+      const sent = Object.values(RULE_FILES).filter((rule) => recorded("system").includes(rule));
+      assert.deepEqual(sent.sort(), ["ROOT-RULES", "LESSONS-RULES", ...sideRules].sort());
+    });
+  }
+
+  test("a file moved between sides brings both rule files", () => {
+    const input = "diff --git a/web/a.txt b/api/a.txt\nsimilarity index 100%\nrename from web/a.txt\nrename to api/a.txt\n";
+    assert.equal(review(["--diff", "-"], { input }).status, 0);
+    assert.match(recorded("system"), /API-RULES/);
+    assert.match(recorded("system"), /WEB-RULES/);
+  });
+});
+
+describe("input", () => {
+  test("--base leaves out skipped files but names them", () => {
+    commit(repo, {
+      "web/app/a.ts": "KEPT-CHANGE\n",
+      "web/package-lock.json": "LOCK-CHANGE\n",
+      "web/app/api/schema.d.ts": "TYPES-CHANGE\n",
+      "api/BattleMapGenerator.Api.json": "OPENAPI-CHANGE\n",
+      "fixtures/grids/seed-1.json": "GRID-CHANGE\n",
+      "web/app/map/tileset/scribble-atlas.json": "ATLAS-CHANGE\n",
+      "context/changes/x/plan.md": "PLAN-CHANGE\n",
+      "api/Migrations/1_Init.cs": "MIGRATION-CHANGE\n",
+    });
+    const r = review(["--base", "main"]);
+    assert.equal(r.status, 0, r.stderr);
+    const sent = recorded("stdin");
+    assert.match(sent, /KEPT-CHANGE/);
+    assert.match(sent, /MIGRATION-CHANGE/);
+    assert.doesNotMatch(sent, /(LOCK|TYPES|OPENAPI|GRID|ATLAS|PLAN)-CHANGE/);
+    const skipped = sent.match(/<skipped-files-\w+>\n([\s\S]*?)<\/skipped-files/)[1].trim().split("\n");
+    assert.deepEqual(skipped.sort(), [
+      "api/BattleMapGenerator.Api.json",
+      "context/changes/x/plan.md",
+      "fixtures/grids/seed-1.json",
+      "web/app/api/schema.d.ts",
+      "web/app/map/tileset/scribble-atlas.json",
+      "web/package-lock.json",
+    ]);
+  });
+
+  test("--base covers the whole repo when run from a subfolder", () => {
+    commit(repo, { "web/app/a.ts": "WEB-CHANGE\n", "api/Maps/A.cs": "API-CHANGE\n" });
+    assert.equal(review(["--base", "main"], { cwd: join(repo, "web") }).status, 0);
+    assert.match(recorded("stdin"), /WEB-CHANGE/);
+    assert.match(recorded("stdin"), /API-CHANGE/);
+  });
+
+  test("the user's git diff settings do not change the format", () => {
+    git(repo, "config", "diff.noprefix", "true");
+    git(repo, "config", "color.ui", "always");
+    commit(repo, { "web/app/a.ts": "new\n" });
+    assert.equal(review(["--base", "main"]).status, 0);
+    assert.match(recorded("stdin"), /^diff --git a\/web\/app\/a\.ts b\/web\/app\/a\.ts$/m);
+    assert.match(recorded("system"), /WEB-RULES/);
+  });
+
+  test("--diff reads a file relative to the caller", () => {
+    write(repo, { "web/my.diff": diffFor("web/app/a.ts") });
+    assert.equal(review(["--diff", "my.diff"], { cwd: join(repo, "web") }).status, 0);
+    assert.match(recorded("stdin"), /\+new/);
+  });
+
+  test("the title and description are passed as text, never run", () => {
+    const env = { PR_TITLE: "Fix $(touch pwned) %s", PR_BODY: "`touch pwned`" };
+    assert.equal(review(["--diff", "-"], { input: diffFor("web/app/a.ts"), env }).status, 0);
+    assert.ok(recorded("stdin").includes(env.PR_TITLE));
+    assert.ok(recorded("stdin").includes(env.PR_BODY));
+    assert.equal(existsSync(join(repo, "pwned")), false);
+  });
+
+  test("the section tag changes on every run", () => {
+    const tag = () => {
+      assert.equal(review(["--diff", "-"], { input: diffFor("web/app/a.ts") }).status, 0);
+      return recorded("stdin").match(/<diff-([0-9a-f]{16})>/)[1];
+    };
+    assert.notEqual(tag(), tag());
+  });
+});
+
+describe("isolation", () => {
+  test("every locked-down flag is passed", () => {
+    assert.equal(review(["--diff", "-"], { input: diffFor("web/app/a.ts") }).status, 0);
+    const args = claudeArgs();
+    for (const flag of ["-p", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]) {
+      assert.ok(args.includes(flag), `missing ${flag}`);
+    }
+    const value = (flag) => args[args.indexOf(flag) + 1];
+    assert.equal(value("--tools"), "Read,Grep,Glob");
+    assert.equal(value("--permission-prompts"), "none");
+    assert.equal(value("--model"), "sonnet");
+    assert.equal(value("--max-turns"), "20");
+    assert.equal(value("--output-format"), "json");
+    assert.deepEqual(JSON.parse(value("--json-schema")), JSON.parse(readFileSync(join(REVIEWER_DIR, "schema.json"), "utf8")));
+  });
+
+  test("API keys never reach claude, the plan token does", () => {
+    const env = { ANTHROPIC_API_KEY: "key", ANTHROPIC_AUTH_TOKEN: "token", CLAUDE_CODE_OAUTH_TOKEN: "plan" };
+    assert.equal(review(["--diff", "-"], { input: diffFor("web/app/a.ts"), env }).status, 0);
+    assert.doesNotMatch(recorded("env"), /^ANTHROPIC_(API_KEY|AUTH_TOKEN)=/m);
+    assert.match(recorded("env"), /^CLAUDE_CODE_OAUTH_TOKEN=plan$/m);
+  });
+
+  test("a separate REVIEW_ROOT supplies the code but not the rules, prompt or skip list", () => {
+    const other = join(dir, "other");
+    initRepo(other, { "web/AGENTS.md": "UNTRUSTED-RULES", "web/app/a.ts": "old\n" });
+    commit(other, {
+      "web/app/a.ts": "OTHER-CHANGE\n",
+      "reviewer/prompt.md": "UNTRUSTED-PROMPT\n",
+      "reviewer/exclude.txt": "web/**\n",
+    });
+    const r = review(["--base", "main"], { env: { REVIEW_ROOT: other } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(recorded("cwd").trim(), other);
+    assert.match(recorded("stdin"), /OTHER-CHANGE/);
+    assert.match(recorded("system"), /WEB-RULES/);
+    assert.doesNotMatch(recorded("system"), /UNTRUSTED/);
+  });
+});
+
+describe("result", () => {
+  const input = diffFor("web/app/a.ts");
+
+  for (const verdict of ["pass", "fail"]) {
+    test(`a ${verdict} verdict exits 0 with only the review on stdout`, () => {
+      const expected = { ...REVIEW, verdict };
+      const r = review(["--diff", "-"], { input, result: success(expected) });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout), expected);
+      assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
+    });
+  }
+
+  const failures = {
+    "an API error that still says success": [{ result: { ...success(REVIEW), is_error: true, result: "Plan limit reached" } }, /Plan limit reached/],
+    "the turn cap": [
+      { exit: 1, result: { is_error: true, subtype: "error_max_turns", errors: ["Reached maximum number of turns (20)"] } },
+      /error_max_turns.*maximum number of turns/,
+    ],
+    "a non-zero exit with a complete answer": [{ exit: 1 }, /claude failed \(exit 1\)/],
+    "output that is not JSON": [{ result: "Not logged in" }, /Not logged in/],
+    "empty output": [{ result: "" }, /claude failed/],
+    "a missing review": [{ result: { is_error: false, subtype: "success", result: "I cannot do that" } }, /does not match schema/],
+    "a score above 10": [{ result: success({ ...REVIEW, complexity: 11 }) }, /does not match schema/],
+    "a score below 1": [{ result: success({ ...REVIEW, complexity: 0 }) }, /does not match schema/],
+    "a fractional score": [{ result: success({ ...REVIEW, complexity: 7.5 }) }, /does not match schema/],
+    "a missing score": [{ result: success({ ...REVIEW, securitySafety: undefined }) }, /does not match schema/],
+    "an unknown verdict": [{ result: success({ ...REVIEW, verdict: "maybe" }) }, /does not match schema/],
+    "a blank summary": [{ result: success({ ...REVIEW, summary: " \n" }) }, /does not match schema/],
+    "a timeout": [{ sleep: 5, env: { REVIEW_TIMEOUT: "1" } }, /stopped after 1 seconds/],
+  };
+  for (const [name, [options, message]] of Object.entries(failures)) {
+    test(`${name} exits 5`, () => {
+      assertNoReview(review(["--diff", "-"], { input, ...options }), 5, message);
+      assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
+    });
+  }
+});
+
+describe("refusals before claude is called", () => {
+  afterEach(() => assert.equal(called(), false, "claude must not be called"));
+
+  for (const args of [[], ["--base"], ["--base", ""], ["--other", "x"], ["--base", "main", "extra"]]) {
+    test(`usage error for [${args.join(" ")}]`, () => assertNoReview(review(args), 2, /usage:/));
+  }
+
+  test("an unknown base exits 2", () => assertNoReview(review(["--base", "nope"]), 2, /not a commit/));
+  test("a missing diff file exits 2", () => assertNoReview(review(["--diff", "nope.diff"]), 2, /could not read the diff file/));
+  test("a bad setting exits 2", () =>
+    assertNoReview(review(["--diff", "-"], { env: { REVIEW_MAX_TURNS: "lots" } }), 2, /REVIEW_MAX_TURNS/));
+
+  test("a missing tool exits 2", () => {
+    const bin = join(dir, "few-tools");
+    mkdirSync(bin);
+    for (const tool of ["bash", "dirname"]) {
+      const path = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+      writeFileSync(join(bin, tool), `#!/bin/sh\nexec ${path} "$@"\n`);
+      chmodSync(join(bin, tool), 0o755);
+    }
+    assertNoReview(review(["--diff", "-"], { env: { PATH: bin } }), 2, /needs claude/);
+  });
+
+  test("a missing rule file exits 2", () => {
+    rmSync(join(repo, "web", "AGENTS.md"));
+    assertNoReview(review(["--diff", "-"], { input: diffFor("web/app/a.ts") }), 2, /web\/AGENTS\.md/);
+  });
+
+  test("an empty diff exits 3", () => assertNoReview(review(["--diff", "-"], { input: "\n" }), 3, /nothing to review/));
+  test("a docs-only change exits 3", () => {
+    commit(repo, { "context/changes/x/plan.md": "plan\n" });
+    assertNoReview(review(["--base", "main"]), 3, /nothing to review/);
+  });
+
+  test("a diff over the limit exits 4", () => {
+    const input = diffFor("web/app/a.ts");
+    const env = { REVIEW_MAX_DIFF_BYTES: String(input.length - 1) };
+    assertNoReview(review(["--diff", "-"], { input, env }), 4, /the limit is/);
+  });
+});
+
+test("a diff exactly at the limit is reviewed", () => {
+  const input = diffFor("web/app/a.ts");
+  assert.equal(review(["--diff", "-"], { input, env: { REVIEW_MAX_DIFF_BYTES: String(input.length) } }).status, 0);
+});

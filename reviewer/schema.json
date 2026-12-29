@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "implementationCorrectness",
+    "idiomaticity",
+    "complexity",
+    "testRiskCoverage",
+    "documentation",
+    "securitySafety",
+    "verdict",
+    "summary"
+  ],
+  "properties": {
+    "implementationCorrectness": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "1: the change is broken or damages behaviour that worked. 10: it does what it claims, edge cases and failures included."
+    },
+    "idiomaticity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "1: ignores how C#, TypeScript or this repository does things. 10: reads like the good code around it."
+    },
+    "complexity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "Higher is simpler. 1: tangled or over-built for the problem. 10: the simplest design that fully solves it."
+    },
+    "testRiskCoverage": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "1: risky behaviour has no test that would notice it breaking. 10: the riskiest paths are tested on purpose."
+    },
+    "documentation": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "1: surprising decisions are left unexplained. 10: the reasons are written down where a reader needs them, with no noise."
+    },
+    "securitySafety": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "1: opens a hole, leaks a secret or trusts outside input. 10: input is checked, access is enforced and nothing new is exposed."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "fail"],
+      "description": "fail only for a bug, a security problem or a broken written project rule."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Markdown for the author. Lists every blocking problem with its file, line, reason and the rule it breaks, if any."
+    }
+  }
+}
