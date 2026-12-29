@@ -5,11 +5,12 @@
 # Lock files
 **/package-lock.json
 
-# Generated files (CI fails if they drift from their source)
+# Generated files (CI fails if they do not match their source)
 web/app/api/schema.d.ts
 api/BattleMapGenerator.Api.json
-fixtures/grids/**
+fixtures/grids/*.json
 web/app/map/tileset/*.json
 
-# Planning documents
-context/**
+# Planning documents. context/foundation/ is reviewed: lessons.md there is part of the reviewer's rules.
+context/changes/**/*.md
+context/archive/**/*.md

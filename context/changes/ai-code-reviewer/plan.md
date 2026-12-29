@@ -93,6 +93,8 @@ A working `review.sh` with its prompt, schema and skip list, covered by tests th
 
 **Contract**: One git pathspec per line, with `#` comments allowed: all `package-lock.json` files, `web/app/api/schema.d.ts`, `api/BattleMapGenerator.Api.json`, `fixtures/grids/`, `web/app/map/tileset/*.json` and `context/`. EF Core migrations are not skipped, because they can lose data.
 
+> Changed after the Phase 1 review (F2): only `fixtures/grids/*.json` and the `.md` files in `context/changes/` and `context/archive/` are skipped. `context/foundation/` is reviewed, because `lessons.md` is part of the reviewer's own rules.
+
 #### 4. The script
 
 **File**: `reviewer/review.sh`
@@ -250,14 +252,14 @@ For M5L3: `CLAUDE_CODE_OAUTH_TOKEN` with `--restricted` is not tested yet. The c
 
 #### Automated
 
-- [x] 1.1 Script syntax is valid: `bash -n reviewer/review.sh`
-- [x] 1.2 Schema is valid JSON: `jq -e . reviewer/schema.json`
-- [x] 1.3 Script tests pass: `node --test reviewer/review.test.mjs`
-- [x] 1.4 No tooling or course files are staged: `git status --short` shows no `.claude/` or `.10x-cli.json` entries
+- [x] 1.1 Script syntax is valid: `bash -n reviewer/review.sh` — d07c1f6
+- [x] 1.2 Schema is valid JSON: `jq -e . reviewer/schema.json` — d07c1f6
+- [x] 1.3 Script tests pass: `node --test reviewer/review.test.mjs` — d07c1f6
+- [x] 1.4 No tooling or course files are staged: `git status --short` shows no `.claude/` or `.10x-cli.json` entries — d07c1f6
 
 #### Manual
 
-- [x] 1.5 The verdict rule in `reviewer/prompt.md` matches what the owner wants to block a merge
+- [x] 1.5 The verdict rule in `reviewer/prompt.md` matches what the owner wants to block a merge — d07c1f6
 
 ### Phase 2: Samples and real check
 

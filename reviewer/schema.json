@@ -17,37 +17,37 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "1: the change is broken or damages behaviour that worked. 10: it does what it claims, edge cases and failures included."
+      "description": "Does it work? 1: normal use gives wrong results or an existing feature stops working. 10: you looked for an input, state or failure that breaks it and found none."
     },
     "idiomaticity": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "1: ignores how C#, TypeScript or this repository does things. 10: reads like the good code around it."
+      "description": "Does it fit in? 1: a maintainer would ask for a rewrite in the usual C# or TypeScript style of this repo. 10: a maintainer would not notice that someone else wrote it."
     },
     "complexity": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "Higher is simpler. 1: tangled or over-built for the problem. 10: the simplest design that fully solves it."
+      "description": "Is it easy to follow? Higher means simpler. 1: needs a diagram to understand, or adds layers nothing uses. 10: nothing could be removed without losing a requirement."
     },
     "testRiskCoverage": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "1: risky behaviour has no test that would notice it breaking. 10: the riskiest paths are tested on purpose."
+      "description": "Would a test catch a mistake here? 1: the part most likely to go wrong could break with every test still green. 10: breaking any important behaviour turns a test red."
     },
     "documentation": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "1: surprising decisions are left unexplained. 10: the reasons are written down where a reader needs them, with no noise."
+      "description": "Will the next reader understand why? 1: they would have to ask the author. 10: comments and docs answer the questions the code raises, and are up to date."
     },
     "securitySafety": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10,
-      "description": "1: opens a hole, leaks a secret or trusts outside input. 10: input is checked, access is enforced and nothing new is exposed."
+      "description": "Is it safe to deploy? 1: someone could reach data or actions they should not, or a secret becomes public. 10: every new input and access path is guarded."
     },
     "verdict": {
       "type": "string",

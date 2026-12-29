@@ -24,7 +24,7 @@ There is no AI reviewer today; the roadmap lists it as parked. The project's rul
 | Isolation | `--restricted`, no shell, no internet, no project hooks | A pull request must not be able to control its own reviewer |
 | Fail when | Bug, security problem or broken written rule | Every block has a concrete reason to fix |
 | Large diffs | Over 150 KB: error, no verdict | Never claims to have reviewed code it did not see |
-| Skipped files | Lock files, generated files, fixture grids, `context/` | Saves plan usage; the reviewer is told what was skipped |
+| Skipped files | Lock files, generated files, fixture grids, change plans in `context/` | Saves plan usage; the reviewer is told what was skipped |
 | Samples | One flawed, one clean | Also catches a reviewer that rejects everything |
 | Summary language | English | Matches the code, commits and pull requests |
 

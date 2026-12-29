@@ -5,12 +5,13 @@
 // Run: node --test reviewer/review.test.mjs
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const REVIEWER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -35,10 +36,15 @@ const RULE_FILES = {
   "e2e/AGENTS.md": "E2E-RULES",
 };
 
+const SCORES = Object.keys(REVIEW).filter((key) => typeof REVIEW[key] === "number");
+
+// The developer's own git settings (forced signing, hooks) must not reach the throwaway repos.
+const GIT_ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+
 let dir, repo, calls, temp;
 
 function git(cwd, ...args) {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ENV } });
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
 }
@@ -74,9 +80,9 @@ function diffFor(...paths) {
 }
 
 // result: an object is printed as JSON, a string as it is.
-function review(args, { env = {}, input = "", result = success(REVIEW), exit = 0, sleep = 0, cwd = repo } = {}) {
+function options({ env = {}, input = "", result = success(REVIEW), exit = 0, sleep = 0, ignoreTerm = false, cwd = repo } = {}) {
   writeFileSync(join(calls, "result"), typeof result === "string" ? result : JSON.stringify(result));
-  return spawnSync(join(repo, "reviewer", "review.sh"), args, {
+  return {
     cwd,
     input,
     encoding: "utf8",
@@ -87,10 +93,14 @@ function review(args, { env = {}, input = "", result = success(REVIEW), exit = 0
       CALLS: calls,
       STUB_EXIT: String(exit),
       STUB_SLEEP: String(sleep),
+      STUB_IGNORE_TERM: ignoreTerm ? "1" : "",
+      ...GIT_ENV,
       ...env,
     },
-  });
+  };
 }
+
+const review = (args, opts) => spawnSync(join(repo, "reviewer", "review.sh"), args, options(opts));
 
 const called = () => existsSync(join(calls, "args"));
 const recorded = (name) => readFileSync(join(calls, name), "utf8");
@@ -111,6 +121,8 @@ beforeEach(() => {
   writeFileSync(
     join(dir, "bin", "claude"),
     `#!/usr/bin/env bash
+[ -n "$STUB_IGNORE_TERM" ] && trap '' TERM
+echo $$ >"$CALLS/pid"
 printf '%s\\0' "$@" >"$CALLS/args"
 env >"$CALLS/env"
 pwd -P >"$CALLS/cwd"
@@ -169,6 +181,9 @@ describe("input", () => {
       "fixtures/grids/seed-1.json": "GRID-CHANGE\n",
       "web/app/map/tileset/scribble-atlas.json": "ATLAS-CHANGE\n",
       "context/changes/x/plan.md": "PLAN-CHANGE\n",
+      "context/archive/2026-01-01-y/reviews/r.md": "ARCHIVE-CHANGE\n",
+      "context/foundation/lessons.md": "LESSONS-CHANGE\n",
+      "context/changes/x/tool.mjs": "CODE-IN-CONTEXT\n",
       "api/Migrations/1_Init.cs": "MIGRATION-CHANGE\n",
     });
     const r = review(["--base", "main"]);
@@ -176,16 +191,61 @@ describe("input", () => {
     const sent = recorded("stdin");
     assert.match(sent, /KEPT-CHANGE/);
     assert.match(sent, /MIGRATION-CHANGE/);
-    assert.doesNotMatch(sent, /(LOCK|TYPES|OPENAPI|GRID|ATLAS|PLAN)-CHANGE/);
+    assert.match(sent, /LESSONS-CHANGE/, "the reviewer's own rules are reviewed");
+    assert.match(sent, /CODE-IN-CONTEXT/);
+    assert.doesNotMatch(sent, /(LOCK|TYPES|OPENAPI|GRID|ATLAS|PLAN|ARCHIVE)-CHANGE/);
     const skipped = sent.match(/<skipped-files-\w+>\n([\s\S]*?)<\/skipped-files/)[1].trim().split("\n");
     assert.deepEqual(skipped.sort(), [
       "api/BattleMapGenerator.Api.json",
+      "context/archive/2026-01-01-y/reviews/r.md",
       "context/changes/x/plan.md",
       "fixtures/grids/seed-1.json",
       "web/app/api/schema.d.ts",
       "web/app/map/tileset/scribble-atlas.json",
       "web/package-lock.json",
     ]);
+  });
+
+  test("the last skip list line counts without a final newline", () => {
+    writeFileSync(join(repo, "reviewer", "exclude.txt"), "api/**\nweb/**");
+    git(repo, "commit", "-qam", "shorter skip list");
+    git(repo, "branch", "-f", "main");
+    commit(repo, { "web/app/a.ts": "WEB-CHANGE\n", "compose.yaml": "COMPOSE-CHANGE\n" });
+    assert.equal(review(["--base", "main"]).status, 0);
+    assert.match(recorded("stdin"), /COMPOSE-CHANGE/);
+    assert.doesNotMatch(recorded("stdin"), /WEB-CHANGE/);
+  });
+
+  test("a skipped file that is moved is named under both paths", () => {
+    const lock = "a line long enough for git to see a rename\n".repeat(5);
+    commit(repo, { "web/package-lock.json": lock });
+    git(repo, "branch", "-f", "main");
+    git(repo, "mv", "web/package-lock.json", "e2e/package-lock.json");
+    commit(repo, { "web/app/a.ts": "new\n" });
+    assert.equal(review(["--base", "main"]).status, 0);
+    assert.match(recorded("stdin"), /^web\/package-lock\.json$/m);
+    assert.match(recorded("stdin"), /^e2e\/package-lock\.json$/m);
+  });
+
+  test("changed images are allowed", () => {
+    commit(repo, { "web/public/a.png": "\0image", "web/app/a.ts": "new\n" });
+    const r = review(["--base", "main"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(recorded("stdin"), /Binary files .*a\.png differ/);
+  });
+
+  test("a submodule change is shown even if the tree asks git to ignore it", () => {
+    const link = (sha) => git(repo, "update-index", "--add", "--cacheinfo", `160000,${sha},lib`);
+    write(repo, { ".gitmodules": '[submodule "lib"]\n\tpath = lib\n\turl = ./lib\n\tignore = all\n' });
+    git(repo, "add", ".gitmodules");
+    link("1".repeat(40));
+    git(repo, "commit", "-qm", "submodule");
+    git(repo, "branch", "-f", "main");
+    link("2".repeat(40));
+    git(repo, "commit", "-qm", "move submodule");
+    const r = review(["--base", "main"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(recorded("stdin"), /\+Subproject commit 2{40}/);
   });
 
   test("--base covers the whole repo when run from a subfolder", () => {
@@ -243,10 +303,18 @@ describe("isolation", () => {
     assert.deepEqual(JSON.parse(value("--json-schema")), JSON.parse(readFileSync(join(REVIEWER_DIR, "schema.json"), "utf8")));
   });
 
-  test("API keys never reach claude, the plan token does", () => {
-    const env = { ANTHROPIC_API_KEY: "key", ANTHROPIC_AUTH_TOKEN: "token", CLAUDE_CODE_OAUTH_TOKEN: "plan" };
+  test("nothing that changes the provider or the bill reaches claude, the plan token does", () => {
+    const env = {
+      ANTHROPIC_API_KEY: "x",
+      ANTHROPIC_AUTH_TOKEN: "x",
+      ANTHROPIC_BASE_URL: "x",
+      ANTHROPIC_DEFAULT_SONNET_MODEL: "x",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+      CLAUDE_CODE_USE_VERTEX: "1",
+      CLAUDE_CODE_OAUTH_TOKEN: "plan",
+    };
     assert.equal(review(["--diff", "-"], { input: diffFor("web/app/a.ts"), env }).status, 0);
-    assert.doesNotMatch(recorded("env"), /^ANTHROPIC_(API_KEY|AUTH_TOKEN)=/m);
+    assert.doesNotMatch(recorded("env"), /^(ANTHROPIC_|CLAUDE_CODE_USE_)/m);
     assert.match(recorded("env"), /^CLAUDE_CODE_OAUTH_TOKEN=plan$/m);
   });
 
@@ -290,17 +358,51 @@ describe("result", () => {
     "output that is not JSON": [{ result: "Not logged in" }, /Not logged in/],
     "empty output": [{ result: "" }, /claude failed/],
     "a missing review": [{ result: { is_error: false, subtype: "success", result: "I cannot do that" } }, /does not match schema/],
-    "a score above 10": [{ result: success({ ...REVIEW, complexity: 11 }) }, /does not match schema/],
-    "a score below 1": [{ result: success({ ...REVIEW, complexity: 0 }) }, /does not match schema/],
-    "a fractional score": [{ result: success({ ...REVIEW, complexity: 7.5 }) }, /does not match schema/],
-    "a missing score": [{ result: success({ ...REVIEW, securitySafety: undefined }) }, /does not match schema/],
+    ...Object.fromEntries(
+      SCORES.flatMap((score) =>
+        [11, 0, 7.5, "8", undefined].map((value) => [
+          `${score} = ${JSON.stringify(value)}`,
+          [{ result: success({ ...REVIEW, [score]: value }) }, /does not match schema/],
+        ]),
+      ),
+    ),
     "an unknown verdict": [{ result: success({ ...REVIEW, verdict: "maybe" }) }, /does not match schema/],
     "a blank summary": [{ result: success({ ...REVIEW, summary: " \n" }) }, /does not match schema/],
-    "a timeout": [{ sleep: 5, env: { REVIEW_TIMEOUT: "1" } }, /stopped after 1 seconds/],
+    "a timeout": [{ sleep: 5, env: { REVIEW_TIMEOUT: "1" } }, /time limit of 1 seconds/],
+    "an error with a line GitHub Actions would run": [{ exit: 1, result: "oops\n::warning::hi" }, /^review\.sh: [^\n]*oops ::warning::hi\s*$/],
   };
   for (const [name, [options, message]] of Object.entries(failures)) {
     test(`${name} exits 5`, () => {
       assertNoReview(review(["--diff", "-"], { input, ...options }), 5, message);
+      assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
+    });
+  }
+});
+
+describe("stopping the script", () => {
+  test("a claude that ignores the time limit is killed soon after it", () => {
+    const start = Date.now();
+    const r = review(["--diff", "-"], {
+      input: diffFor("web/app/a.ts"), sleep: 40, ignoreTerm: true, env: { REVIEW_TIMEOUT: "1" },
+    });
+    assertNoReview(r, 5, /time limit of 1 seconds/);
+    assert.ok(Date.now() - start < 25_000, "must not wait for claude to finish");
+  });
+
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+    test(`${signal} also stops claude and cleans up`, async () => {
+      const { input, ...opts } = options({ input: diffFor("web/app/a.ts"), sleep: 30 });
+      const child = spawn(join(repo, "reviewer", "review.sh"), ["--diff", "-"], opts);
+      let stdout = "";
+      child.stdout.on("data", (chunk) => (stdout += chunk));
+      const closed = new Promise((resolve) => child.on("close", resolve));
+      child.stdin.end(input);
+      for (let i = 0; i < 100 && !existsSync(join(calls, "stdin")); i++) await setTimeout(50);
+      const pid = Number(recorded("pid"));
+      child.kill(signal);
+      assert.equal(await closed, code);
+      assert.equal(stdout, "");
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, "claude must be gone");
       assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
     });
   }
@@ -318,15 +420,30 @@ describe("refusals before claude is called", () => {
   test("a bad setting exits 2", () =>
     assertNoReview(review(["--diff", "-"], { env: { REVIEW_MAX_TURNS: "lots" } }), 2, /REVIEW_MAX_TURNS/));
 
-  test("a missing tool exits 2", () => {
-    const bin = join(dir, "few-tools");
-    mkdirSync(bin);
-    for (const tool of ["bash", "dirname"]) {
-      const path = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
-      writeFileSync(join(bin, tool), `#!/bin/sh\nexec ${path} "$@"\n`);
-      chmodSync(join(bin, tool), 0o755);
-    }
-    assertNoReview(review(["--diff", "-"], { env: { PATH: bin } }), 2, /needs claude/);
+  for (const missing of ["claude", "jq", "git", "timeout"]) {
+    test(`a missing ${missing} exits 2`, () => {
+      const bin = join(dir, "few-tools");
+      mkdirSync(bin);
+      for (const tool of ["bash", "dirname", "claude", "jq", "git", "timeout"].filter((t) => t !== missing)) {
+        const path = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim() || "/bin/false";
+        writeFileSync(join(bin, tool), `#!/bin/sh\nexec ${path} "$@"\n`);
+        chmodSync(join(bin, tool), 0o755);
+      }
+      assertNoReview(review(["--diff", "-"], { env: { PATH: bin } }), 2, new RegExp(`needs ${missing}`));
+    });
+  }
+
+  test("source code marked as binary exits 5 and is named", () => {
+    commit(repo, { ".gitattributes": "*.cs -diff\n", "api/Maps/A.cs": "new\n" });
+    assertNoReview(review(["--base", "main"]), 5, /hides the content .*api\/Maps\/A\.cs/);
+  });
+  test("source code with a NUL byte exits 5 and is named", () => {
+    commit(repo, { "web/app/a.ts": "new\0\n" });
+    assertNoReview(review(["--base", "main"]), 5, /hides the content .*web\/app\/a\.ts/);
+  });
+  test("a missing skip list exits 2", () => {
+    rmSync(join(repo, "reviewer", "exclude.txt"));
+    assertNoReview(review(["--base", "main"]), 2, /exclude\.txt/);
   });
 
   test("a missing rule file exits 2", () => {
