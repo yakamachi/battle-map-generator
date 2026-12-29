@@ -132,7 +132,11 @@ while [ $# -gt 0 ]; do
   shift
 done
 sleep "$STUB_SLEEP"
-cat "$CALLS/result"
+if [ -f "$CALLS/result.flawed" ] && grep -q PLANTED "$CALLS/stdin"; then
+  cat "$CALLS/result.flawed"
+else
+  cat "$CALLS/result"
+fi
 exit "$STUB_EXIT"
 `,
   );
@@ -227,11 +231,28 @@ describe("input", () => {
     assert.match(recorded("stdin"), /^e2e\/package-lock\.json$/m);
   });
 
-  test("changed images are allowed", () => {
-    commit(repo, { "web/public/a.png": "\0image", "web/app/a.ts": "new\n" });
+  test("added, changed, moved and deleted images are allowed", () => {
+    const image = (text) => "\0" + `${text}\n`.repeat(50);
+    commit(repo, { "web/a.png": image("a"), "web/b.png": image("b"), "web/c.woff2": image("c") });
+    git(repo, "branch", "-f", "main");
+    git(repo, "mv", "web/b.png", "web/moved.png");
+    git(repo, "rm", "-q", "web/c.woff2");
+    commit(repo, { "web/a.png": image("new"), "web/moved.png": image("b") + "more", "web/D.PNG": image("d") });
     const r = review(["--base", "main"]);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(recorded("stdin"), /Binary files .*a\.png differ/);
+    for (const name of ["a.png", "moved.png", "c.woff2", "D.PNG"]) {
+      assert.match(recorded("stdin"), new RegExp(`Binary files .*${name.replace(".", "\\.")}.* differ`));
+    }
+  });
+
+  test("--base warns about uncommitted changes, and only then", () => {
+    commit(repo, { "web/app/a.ts": "new\n" });
+    assert.equal(review(["--base", "main"]).stderr, "");
+    write(repo, { "web/app/a.ts": "newer\n" });
+    const r = review(["--base", "main"]);
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /warning: uncommitted changes/);
+    assert.deepEqual(JSON.parse(r.stdout), REVIEW);
   });
 
   test("a submodule change is shown even if the tree asks git to ignore it", () => {
@@ -389,7 +410,7 @@ describe("stopping the script", () => {
     assert.ok(Date.now() - start < 25_000, "must not wait for claude to finish");
   });
 
-  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+  for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143]]) {
     test(`${signal} also stops claude and cleans up`, async () => {
       const { input, ...opts } = options({ input: diffFor("web/app/a.ts"), sleep: 30 });
       const child = spawn(join(repo, "reviewer", "review.sh"), ["--diff", "-"], opts);
@@ -409,16 +430,20 @@ describe("stopping the script", () => {
 });
 
 describe("refusals before claude is called", () => {
-  afterEach(() => assert.equal(called(), false, "claude must not be called"));
-
-  for (const args of [[], ["--base"], ["--base", ""], ["--other", "x"], ["--base", "main", "extra"]]) {
-    test(`usage error for [${args.join(" ")}]`, () => assertNoReview(review(args), 2, /usage:/));
+  // Not in an afterEach: a failure there would skip the cleanup of the temporary folder.
+  function assertRefused(...args) {
+    assertNoReview(...args);
+    assert.equal(called(), false, "claude must not be called");
   }
 
-  test("an unknown base exits 2", () => assertNoReview(review(["--base", "nope"]), 2, /not a commit/));
-  test("a missing diff file exits 2", () => assertNoReview(review(["--diff", "nope.diff"]), 2, /could not read the diff file/));
+  for (const args of [[], ["--base"], ["--base", ""], ["--other", "x"], ["--base", "main", "extra"]]) {
+    test(`usage error for [${args.join(" ")}]`, () => assertRefused(review(args), 2, /usage:/));
+  }
+
+  test("an unknown base exits 2", () => assertRefused(review(["--base", "nope"]), 2, /not a commit/));
+  test("a missing diff file exits 2", () => assertRefused(review(["--diff", "nope.diff"]), 2, /could not read the diff file/));
   test("a bad setting exits 2", () =>
-    assertNoReview(review(["--diff", "-"], { env: { REVIEW_MAX_TURNS: "lots" } }), 2, /REVIEW_MAX_TURNS/));
+    assertRefused(review(["--diff", "-"], { env: { REVIEW_MAX_TURNS: "lots" } }), 2, /REVIEW_MAX_TURNS/));
 
   for (const missing of ["claude", "jq", "git", "timeout"]) {
     test(`a missing ${missing} exits 2`, () => {
@@ -429,42 +454,104 @@ describe("refusals before claude is called", () => {
         writeFileSync(join(bin, tool), `#!/bin/sh\nexec ${path} "$@"\n`);
         chmodSync(join(bin, tool), 0o755);
       }
-      assertNoReview(review(["--diff", "-"], { env: { PATH: bin } }), 2, new RegExp(`needs ${missing}`));
+      assertRefused(review(["--diff", "-"], { env: { PATH: bin } }), 2, new RegExp(`needs ${missing}`));
     });
   }
 
   test("source code marked as binary exits 5 and is named", () => {
     commit(repo, { ".gitattributes": "*.cs -diff\n", "api/Maps/A.cs": "new\n" });
-    assertNoReview(review(["--base", "main"]), 5, /hides the content .*api\/Maps\/A\.cs/);
+    assertRefused(review(["--base", "main"]), 5, /hides the content .*api\/Maps\/A\.cs/);
   });
   test("source code with a NUL byte exits 5 and is named", () => {
     commit(repo, { "web/app/a.ts": "new\0\n" });
-    assertNoReview(review(["--base", "main"]), 5, /hides the content .*web\/app\/a\.ts/);
+    assertRefused(review(["--base", "main"]), 5, /hides the content .*web\/app\/a\.ts/);
+  });
+  test("a binary patch exits 5 and says how to avoid it", () => {
+    const input = "diff --git a/web/a.png b/web/a.png\nindex 1..2 100644\nGIT binary patch\nliteral 1\nIcmZPo000310RR91\n";
+    assertRefused(review(["--diff", "-"], { input }), 5, /without --binary/);
   });
   test("a missing skip list exits 2", () => {
     rmSync(join(repo, "reviewer", "exclude.txt"));
-    assertNoReview(review(["--base", "main"]), 2, /exclude\.txt/);
+    assertRefused(review(["--base", "main"]), 2, /exclude\.txt/);
   });
 
   test("a missing rule file exits 2", () => {
     rmSync(join(repo, "web", "AGENTS.md"));
-    assertNoReview(review(["--diff", "-"], { input: diffFor("web/app/a.ts") }), 2, /web\/AGENTS\.md/);
+    assertRefused(review(["--diff", "-"], { input: diffFor("web/app/a.ts") }), 2, /web\/AGENTS\.md/);
   });
 
-  test("an empty diff exits 3", () => assertNoReview(review(["--diff", "-"], { input: "\n" }), 3, /nothing to review/));
+  test("an empty diff exits 3", () => assertRefused(review(["--diff", "-"], { input: "\n" }), 3, /nothing to review/));
   test("a docs-only change exits 3", () => {
     commit(repo, { "context/changes/x/plan.md": "plan\n" });
-    assertNoReview(review(["--base", "main"]), 3, /nothing to review/);
+    assertRefused(review(["--base", "main"]), 3, /nothing to review/);
   });
 
   test("a diff over the limit exits 4", () => {
     const input = diffFor("web/app/a.ts");
     const env = { REVIEW_MAX_DIFF_BYTES: String(input.length - 1) };
-    assertNoReview(review(["--diff", "-"], { input, env }), 4, /the limit is/);
+    assertRefused(review(["--diff", "-"], { input, env }), 4, /the limit is/);
   });
 });
 
 test("a diff exactly at the limit is reviewed", () => {
   const input = diffFor("web/app/a.ts");
   assert.equal(review(["--diff", "-"], { input, env: { REVIEW_MAX_DIFF_BYTES: String(input.length) } }).status, 0);
+});
+
+// check.sh with the stub, on small samples of its own: its result must follow the reviews.
+describe("check.sh", () => {
+  const MENTIONS = [
+    "SavedMapEndpoints.cs", "OwnerId", "BspGenerator.cs", "Random.Shared",
+    "tileset.ts", "Math.random", "client.ts", "redirectIfSessionExpired",
+  ];
+  const flawed = { ...REVIEW, verdict: "fail", summary: MENTIONS.join(" ") };
+
+  function check({ flawedReview = flawed, cleanReview = REVIEW, samples = {}, ...rest } = {}) {
+    const script = join(repo, "reviewer", "check.sh");
+    const base = git(repo, "rev-parse", "main").trim();
+    writeFileSync(script, readFileSync(script, "utf8").replace(/^BASE=.*$/m, `BASE=${base}`));
+    write(join(repo, "reviewer", "samples"), {
+      "flawed.diff": diffFor("web/app/a.ts").replace("+new", "+PLANTED"),
+      "clean.diff": diffFor("web/app/a.ts"),
+      ...samples,
+    });
+    writeFileSync(join(calls, "result.flawed"), JSON.stringify(success(flawedReview)));
+    const r = spawnSync(script, [], options({ result: success(cleanReview), ...rest }));
+    assert.equal(git(repo, "worktree", "list").trim().split("\n").length, 1, "no worktree is left behind");
+    assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
+    return r;
+  }
+
+  test("passes when both samples get the right review", () => {
+    const r = check();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^PASSED$/m);
+  });
+
+  const misses = {
+    "the flawed sample passes": { flawedReview: { ...flawed, verdict: "pass" } },
+    "the clean sample fails": { cleanReview: { ...REVIEW, verdict: "fail" } },
+    "there is no review": { exit: 1 },
+    ...Object.fromEntries(
+      MENTIONS.map((text) => [
+        `the summary leaves out ${text}`,
+        { flawedReview: { ...flawed, summary: MENTIONS.filter((m) => m !== text).join(" ") } },
+      ]),
+    ),
+  };
+  for (const [name, opts] of Object.entries(misses)) {
+    test(`fails when ${name}`, () => {
+      const r = check(opts);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /^FAILED$/m);
+      assert.match(r.stdout, /^MISSED/m);
+    });
+  }
+
+  test("a sample that does not apply does not break the next one", () => {
+    const r = check({ samples: { "flawed.diff": diffFor("web/app/missing.ts") } });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /MISSED: flawed\.diff could not be applied/);
+    assert.match(r.stdout, /OK: verdict is pass/);
+  });
 });

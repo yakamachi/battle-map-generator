@@ -72,6 +72,8 @@ if [ "$MODE" = "--base" ]; then
     git_diff --name-only --no-renames "$RANGE" -- ':(top)' "${EXCLUDES[@]}" >"$TMP/kept" ||
     die 2 "git could not compute the diff for $SOURCE...HEAD."
   LC_ALL=C grep -aFxv -f "$TMP/kept" "$TMP/all" >"$TMP/skipped"
+  [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null)" ] ||
+    echo "review.sh: warning: uncommitted changes are not reviewed, but Claude sees them in the files it opens." >&2
 elif [ "$SOURCE" = "-" ]; then
   cat >"$TMP/diff" || die 2 "could not read the diff from stdin."
 else
@@ -86,8 +88,10 @@ BYTES=$(($(wc -c <"$TMP/diff")))
 # git shows a binary file only as "Binary files ... differ". That is fine for images and fonts, but a
 # .gitattributes line or a NUL byte does the same to source code, and code nobody saw gets no verdict.
 ASSET='\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf)"?'
-HIDDEN=$(LC_ALL=C grep -aE '^(Binary files .* differ|GIT binary patch)$' "$TMP/diff" |
-  LC_ALL=C grep -avE "^Binary files (/dev/null|\"?a/.*$ASSET) and (/dev/null|\"?b/.*$ASSET) differ\$" | tr '\n\r' '  ')
+! LC_ALL=C grep -aqx 'GIT binary patch' "$TMP/diff" ||
+  die 5 "no review: the diff contains binary patches. Create it without --binary."
+HIDDEN=$(LC_ALL=C grep -aE '^Binary files .* differ$' "$TMP/diff" |
+  LC_ALL=C grep -aivE "^Binary files (/dev/null|\"?a/.*$ASSET) and (/dev/null|\"?b/.*$ASSET) differ\$" | tr '\n\r' '  ')
 [ -z "$HIDDEN" ] || die 5 "no review: the diff hides the content of files that are not images or fonts: $HIDDEN"
 
 # The rules for each side go along only when the diff touches that side, to save plan usage.
@@ -139,19 +143,20 @@ done < <(compgen -e)
 CLAUDE=$!
 # In the background, so that stopping this script also stops claude instead of leaving it running.
 stop() {
-  trap '' INT TERM
+  trap '' HUP INT TERM
   kill -TERM "$CLAUDE" 2>/dev/null
   wait "$CLAUDE"
   exit "$1"
 }
+trap 'stop 129' HUP
 trap 'stop 130' INT
 trap 'stop 143' TERM
 wait "$CLAUDE"
 RC=$?
-trap - INT TERM
+trap - HUP INT TERM
 
-# 137: it ignored the request to stop and was killed.
-case "$RC" in 124 | 137) die 5 "no review: stopped at the time limit of $TIME_LIMIT seconds." ;; esac
+# 137: it ignored the request to stop and was killed, or something else killed it.
+case "$RC" in 124 | 137) die 5 "no review: stopped at the time limit of $TIME_LIMIT seconds, or killed." ;; esac
 
 # is_error comes first: after an API error, subtype can still say "success".
 if [ "$RC" -ne 0 ] || ! jq -es 'length == 1 and (.[0] | type == "object" and .is_error == false)' "$TMP/result" >/dev/null 2>&1; then

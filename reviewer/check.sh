@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks the reviewer with the real model: samples/flawed.diff must fail with all four planted
-# problems named, and samples/clean.diff must pass. Run it after changing the prompt or the schema.
+# Checks the reviewer with the real model: samples/flawed.diff must fail, with the file and a telling
+# detail of each of its four planted problems in the summary, and samples/clean.diff must pass. Run it
+# after changing the prompt or the schema, and read the reviews: only a person can judge the reasons.
 #
 #   reviewer/check.sh      two model runs on the logged-in Claude plan
 #
@@ -29,14 +30,18 @@ report() {
   [ "$1" = "OK" ] || FAILED=1
 }
 
-# check <sample> <expected verdict> <title> [file the summary must name]...
+# check <sample> <expected verdict> <title> [text the summary must contain]...
 check() {
-  local sample=$1 expected=$2 title=$3 verdict file
+  local sample=$1 expected=$2 title=$3 verdict text
   shift 3
   echo "== $sample.diff, expecting $expected"
   git -C "$REPO" worktree add --quiet --detach "$TMP/tree" "$BASE" &&
     git -C "$TMP/tree" apply "$DIR/samples/$sample.diff" ||
-    { report MISSED "$sample.diff could not be applied"; return; }
+    {
+      report MISSED "$sample.diff could not be applied"
+      git -C "$REPO" worktree remove --force "$TMP/tree" 2>/dev/null
+      return
+    }
 
   if REVIEW_ROOT="$TMP/tree" PR_TITLE="$title" PR_BODY="" \
     "$DIR/review.sh" --diff "$DIR/samples/$sample.diff" >"$TMP/review"; then
@@ -48,11 +53,11 @@ check() {
     else
       report MISSED "verdict is $verdict, expected $expected"
     fi
-    for file in "$@"; do
-      if jq -r .summary "$TMP/review" | grep -qF "$file"; then
-        report OK "names $file"
+    for text in "$@"; do
+      if jq -r .summary "$TMP/review" | grep -qF -- "$text"; then
+        report OK "mentions $text"
       else
-        report MISSED "does not name $file"
+        report MISSED "does not mention $text"
       fi
     done
   else
@@ -65,7 +70,10 @@ check() {
 echo "Two model runs on your Claude plan."
 echo
 check flawed fail "Simplify saved map loading and floor drawing" \
-  SavedMapEndpoints.cs BspGenerator.cs tileset.ts client.ts
+  SavedMapEndpoints.cs OwnerId \
+  BspGenerator.cs Random.Shared \
+  tileset.ts Math.random \
+  client.ts redirectIfSessionExpired
 check clean pass "Test the expired session redirect on rename"
 
 if [ "$FAILED" -eq 0 ]; then echo "PASSED"; else echo "FAILED"; fi

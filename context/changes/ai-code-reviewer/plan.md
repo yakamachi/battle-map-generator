@@ -111,6 +111,8 @@ A working `review.sh` with its prompt, schema and skip list, covered by tests th
 - A review counts only if `is_error` is false, `structured_output` exists, all six scores are integers from 1 to 10, the verdict is `pass` or `fail` and the summary is not empty.
 - Temporary files are removed on exit.
 
+> Changed after the reviews: the script removes every `ANTHROPIC_*` and `CLAUDE_CODE_USE_*` variable, not only the two keys. Exit code 5 also covers a diff that hides source code as binary. `claude` is killed 10 seconds after the time limit, and stopped when the script is interrupted. `--base` warns about uncommitted changes.
+
 #### 5. Tests with a fake `claude`
 
 **File**: `reviewer/review.test.mjs`
@@ -265,16 +267,16 @@ For M5L3: `CLAUDE_CODE_OAUTH_TOKEN` with `--restricted` is not tested yet. The c
 
 #### Automated
 
-- [x] 2.1 Script syntax is valid: `bash -n reviewer/check.sh`
-- [x] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs`
-- [x] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree
-- [x] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/`
-- [x] 2.5 The real check passes twice in a row: `reviewer/check.sh`
-- [x] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check
+- [x] 2.1 Script syntax is valid: `bash -n reviewer/check.sh` — b3d039f
+- [x] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs` — b3d039f
+- [x] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree — b3d039f
+- [x] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/` — b3d039f
+- [x] 2.5 The real check passes twice in a row: `reviewer/check.sh` — b3d039f
+- [x] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check — b3d039f
 
 #### Manual
 
-- [x] 2.7 The flawed review explains each of the four problems correctly, not just the file names
-- [x] 2.8 The clean review's comments are fair and useful
-- [x] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main`
-- [x] 2.10 Claude's usage page shows no extra charges after the runs
+- [x] 2.7 The flawed review explains each of the four problems correctly, not just the file names — b3d039f
+- [x] 2.8 The clean review's comments are fair and useful — b3d039f
+- [x] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main` — b3d039f
+- [x] 2.10 Claude's usage page shows no extra charges after the runs — b3d039f

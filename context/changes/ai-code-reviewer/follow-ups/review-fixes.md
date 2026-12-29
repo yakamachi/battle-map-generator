@@ -8,3 +8,4 @@ For the M5L3 change (GitHub Actions workflow), from finding F10:
 - Lock files are skipped by the reviewer, so check dependency changes some other way.
 - Take the script, prompt and rules from `main` and point `REVIEW_ROOT` at the pull request's code.
 - Test `CLAUDE_CODE_OAUTH_TOKEN` together with `--restricted`.
+- Never pipe `review.sh` into another command in a workflow step: write to a file and check its exit code (Phase 2 review, F2).

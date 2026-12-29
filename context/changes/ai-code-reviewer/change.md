@@ -1,7 +1,7 @@
 ---
 change_id: ai-code-reviewer
 title: Ai code reviewer
-status: implementing
+status: impl_reviewed
 created: 2026-12-29
 updated: 2026-12-29
 archived_at: null

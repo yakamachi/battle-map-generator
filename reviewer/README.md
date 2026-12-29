@@ -7,16 +7,19 @@ Reviews a git diff with Claude and prints the result as JSON: six scores from 1 
 - [Claude Code](https://code.claude.com/docs) 2.1.248 or later, logged in with a Claude plan. Tested on 2.1.358.
 - `git`, `jq` and GNU `timeout` (part of coreutils).
 
-Reviews count against the plan's normal usage limit. API keys and other provider settings are removed from the run, so it is never billed per token. If usage credits are switched on in the Claude settings, a run over the plan limit can still use them.
+Reviews count against the plan's normal usage limit. API keys and other provider settings are removed from the run, so no API account is ever billed. If usage credits are switched on in the Claude settings, a run over the plan limit can still use them.
 
 ## Usage
 
 ```bash
-reviewer/review.sh --base origin/main | jq -r .summary   # review the current branch
-reviewer/review.sh --diff change.diff                    # review a diff file ("-" reads stdin)
+# Review the current branch
+reviewer/review.sh --base origin/main >/tmp/review.json && jq -r '.verdict, .summary' /tmp/review.json
+
+# Review a diff file ("-" reads stdin)
+reviewer/review.sh --diff change.diff
 ```
 
-Only committed changes are reviewed. With `--base`, the files listed in `exclude.txt` are left out and the reviewer only gets their names. A diff file is reviewed as it is, and its changes must already be in the files on disk.
+`--base` reviews committed changes only, and warns if there are others, because Claude also sees those in the files it opens. The files listed in `exclude.txt` are left out and the reviewer only gets their names. With `--diff`, the diff is reviewed as it is, and its changes must already be in the files on disk.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -26,7 +29,7 @@ Only committed changes are reviewed. With `--base`, the files listed in `exclude
 | 4 | The diff is over the size limit |
 | 5 | No review: Claude failed, ran out of time or turns, gave an invalid answer, or the diff hides code as binary |
 
-Only exit code 0 is a review. Never treat another code as a pass.
+Only exit code 0 is a review. Never treat another code as a pass, and do not pipe the script straight into `jq`: the pipe would hide its exit code.
 
 | Setting (environment) | Default | Meaning |
 | --- | --- | --- |
@@ -52,4 +55,4 @@ node --test reviewer/review.test.mjs   # the script, with a fake claude: free
 reviewer/check.sh                      # the real model on both samples: two runs on the plan
 ```
 
-`check.sh` expects `samples/flawed.diff` to fail with all four planted problems named, and `samples/clean.diff` to pass. Run it after every change to `prompt.md` or `schema.json`.
+`check.sh` expects `samples/flawed.diff` to fail, with the file and a telling detail of all four planted problems in the summary, and `samples/clean.diff` to pass. It cannot judge the reasons, so read the reviews too. Run it after every change to `prompt.md` or `schema.json`.
