@@ -32,3 +32,12 @@ Delegate a bounded, planned change and come back to review it. Control doesn't d
 ## Phase gate: review before the next phase
 
 After `/10x-implement` finishes a phase (gates green, phase committed), **stop and run `/10x-impl-review <change-id> phase <N>`** before starting phase N+1, and triage its findings. Never chain one phase's implementation straight into the next, even when the user picks "continue" in the next-phase prompt or asks for several phases in a row; offer the review first and continue only once it is done or the user explicitly skips it for that phase.
+
+## Debugging rules
+
+Kept here, outside the 10x-cli block, because the tool replaces that block with every lesson.
+
+- **Evidence before a hypothesis.** Use what the error tracker, the logs, a reproduction and the code each show. Never guess a cause from the stack trace alone.
+- **The bug becomes a failing test first.** The fix is done when that test goes from red to green and stays in the suite.
+- **Never hide the evidence.** No empty `catch`, no ignored promise rejections, no failures turned into redirects or `200`s, no dropped error causes. If the fix needs a `catch`, it logs or reports the error with its cause.
+- **Fix the cause, not the test.** Don't edit an assertion to match the new behaviour unless the requirement itself changed.
