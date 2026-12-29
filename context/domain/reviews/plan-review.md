@@ -34,7 +34,7 @@
 - **Location**: api.Tests/SavedMapEndpointTests.cs:23 (existing code; both plans rely on these tests)
 - **Detail**: `List_shows_only_own_maps_newest_first` and `Rename_changes_title_and_updated_at_only` fail on unchanged code. The test clock is fixed at 2026-10-17 and sessions last 14 days, so the test's sign-in cookie is probably treated as expired. With today's date all 30 tests pass. CI requires this suite, so the next pull request is expected to fail.
 - **Fix**: In a separate change, base the test clock on the current date.
-- **Decision**: FIXED on the separate local branch `fix-saved-map-test-clock` (6e7d94e): 30 of 30 saved-map tests and all 214 API tests pass
+- **Decision**: FIXED in pull request #28 (1e6340f): 30 of 30 saved-map tests and all 214 API tests pass
 
 ### F2: "Report only" contradicts the design
 
