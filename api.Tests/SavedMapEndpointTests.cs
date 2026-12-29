@@ -20,7 +20,10 @@ public sealed class SavedMapEndpointTests(SqlServerFixture sql)
     private const string MapsPath = "/api/maps";
     private const string GeneratePath = "/api/maps/generate";
 
-    private static readonly DateTimeOffset T0 = new(2026, 10, 17, 9, 0, 0, TimeSpan.Zero);
+    // Today, in whole seconds, never a fixed date: this clock also dates the login cookie, which the test
+    // client drops once its 14 days have passed on the real clock.
+    private static readonly DateTimeOffset T0 =
+        DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
     [Fact]
     public async Task Saved_map_round_trips_with_the_generated_grid()
