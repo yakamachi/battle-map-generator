@@ -45,9 +45,11 @@ Excalidraw was unfamiliar code. L5 moved to my own project because it compares p
 | 2 | Move the calculation unchanged | Full suite; 4,000 old-versus-new comparisons identical |
 | 3 | Name the steps, remove the duplicate formula | Full suite; 300,000 layouts identical; manual export at 1×, 2× and 3× |
 
-The plan was also carried out. The function went from 318 to 147 lines, and all 3,384 active tests pass. The new tests exposed an older bug, an empty drawing exported at 0×0, which has its own fix commit.
+The plan was also carried out. The function went from 318 to 147 lines, and all 3,394 active tests pass. The work also exposed two older size bugs, in empty and in completely flat drawings; each has its own fix commit.
 
-**Limits:** the plan review in a fresh session was skipped, and the same agent that wrote the code reviewed each phase.
+**Review:** two separate review agents checked the finished code. They found no regression, but one of the two bugs and several untested rules; I had these fixed. [Review](https://github.com/yakamachi/excalidraw/blob/architect/extract-export-layout/context/changes/refactor-opportunities/reviews/impl-review.md)
+
+**Limits:** the plan itself had no separate review before the work began, and the last fixes had no second independent review.
 
 ## 5. Domain (L5, Battle Map Generator)
 
@@ -62,6 +64,8 @@ The plan was also carried out. The function went from 318 to 147 lines, and all 
 
 **Anti-Corruption Layer:** Entity Framework reaches three areas: startup, storage and the saved-map endpoints. A small library port would keep it out of the endpoints and put "only the owner sees a map" in one place. [Plan](domain/03-anti-corruption-layer.md)
 
+**Review:** a separate agent reviewed both plans and asked for a revision. The corrected plans keep the design, but recommend a much smaller first step for each. Neither plan has been built. [Review](domain/reviews/plan-review.md)
+
 ## 6. Decisions that are mine
 
 **Export instead of arrows.** The map ranked arrows as the bigger risk, and I still chose export. Time was short, and export needed essential work that would benefit the project. I believe it is one of the features people use most; that is my judgement, not something I measured.
@@ -72,4 +76,6 @@ The plan was also carried out. The function went from 318 to 147 lines, and all 
 
 **Changing projects for L5.** I chose a project with real product documents over inventing the intentions behind Excalidraw.
 
-**What AI did:** it gathered the evidence, ranked the options, and wrote the code and the first version of these documents. I chose the flow and the option, approved the plan and each phase, and checked the exported images.
+**After the reviews.** I chose to fix the findings now, leave the handling of invalid sizes for a separate change, and keep the full L5 design as the target with the smaller step first.
+
+**What AI did:** it gathered the evidence, ranked the options, and wrote the code and the first version of these documents. I chose the flow and the option, approved the plan and each phase, and checked the exported images. The course skills were used only for the two final reviews; the earlier steps followed the lesson prompts without running the skills.

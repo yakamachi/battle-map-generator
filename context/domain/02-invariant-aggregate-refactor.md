@@ -40,14 +40,16 @@ The boss-size rule (I5) is repeated at `MapModels.cs:72` and `:85`, `BspGenerato
 
 ## 3. Design
 
-`BattleMap` is the aggregate root and the only way to get a map. `GeneratedMap` stays as the JSON shape, so the API contract does not change.
+`BattleMap` is the aggregate root and, once phase 5 lands, the only way to get a map. `GeneratedMap` stays as the JSON shape, so the API contract does not change.
 
 ```csharp
 // A skirmish with a boss size, or a boss fight without one, cannot be written.
 public abstract record Encounter
 {
+    private Encounter() { }     // no other kinds can be added from outside
+
     public sealed record Skirmish : Encounter;
-    public sealed record BossFight(BossSize Size) : Encounter;
+    public sealed record BossFight(BossSize Size) : Encounter;   // refuses an undefined size
 }
 
 public sealed class BattleMap
@@ -56,6 +58,7 @@ public sealed class BattleMap
 
     public static BattleMap Generate(uint seed, int roomCount, Encounter encounter);
 
+    // Copies the arrays, so a checked map cannot change afterwards.
     // Throws InvalidBattleMapException, naming the broken rule.
     public static BattleMap Restore(uint seed, int roomCount, Encounter encounter,
         int width, int height, CellKind[] cells, Room[] rooms);
@@ -74,15 +77,21 @@ EnsureWhole:
   room squares have the room's kind; no floor exists outside a room
   a boss fight has exactly one arena; a skirmish has none
   every walkable square is enclosed and reachable from every other
+  every room has a door; every door joins two walkable squares between two walls
 ```
 
 ### Which rules apply to old maps
 
-| Always true, checked on load | True only for new maps, checked by tests |
+| True for every map saved so far, checked on load | True only for new maps, checked by tests |
 | --- | --- |
 | Everything in `EnsureWhole` | Size table, arena minimum and margin, one-square corridors |
 
 This split is the main design decision. If the arena margin is tightened later, maps saved earlier must still open, as US-02 promises (`prd.md:102`).
+
+Planned features will change the left column too:
+
+- **FR-008, terrain:** a chasm inside a room breaks "room squares have the room's kind", and "enclosed" needs new wording.
+- **FR-007, loops:** a walled-up door on a loop may leave everything reachable, so reachability alone would no longer notice it.
 
 ### Saving and errors
 
@@ -95,25 +104,35 @@ This split is the main design decision. If the arena margin is tightened later, 
 
 | Place | Before | After |
 | --- | --- | --- |
-| `BspGenerator` | Returns a public record | Internal; called by `BattleMap.Generate` |
+| `BspGenerator` | Called by two endpoints | Called by `BattleMap.Generate`; stays public, because five test files use it directly |
 | `GenerateMapRequest.ToParameters` | Fills in and drops the boss size | Produces an `Encounter` |
 | `ToSavedMap` | Builds a map without checking it | Calls `BattleMap.Restore` |
 | `GridCodec` | Format checks | Unchanged; still only the format |
 | Test helpers | The only full rule | Kept as an independent check of `EnsureWhole` |
 | `tileset.ts` | Unknown kind becomes rock | Unknown kind throws; the existing "could not draw the map" message appears |
 
-## 5. Phases
+## 5. Smaller first step (recommended)
+
+An independent review (`reviews/plan-review.md`) found a cheaper route to most of the value: one function, `EnsureWhole(GeneratedMap)`, called when a map is loaded and by the test sweep. It needs no new types.
+
+**Recommendation:** build that first. Move to the full aggregate when loops or terrain (FR-007, FR-008) are planned, because then the rules change and need one owner.
+
+## 6. Phases of the full design
 
 Each phase is one commit that can be reverted.
 
-| Phase | Work | Test-first | Automatic check | Manual check |
-| --- | --- | --- | --- | --- |
-| 1 | Tests that record how damaged maps load today | Yes | New tests pass on unchanged code | None |
-| 2 | Add `Encounter`; convert at the edges | Yes | Fixtures and OpenAPI file unchanged | Generate a skirmish and a boss fight |
-| 3 | Add `BattleMap`; `Generate` checks its result | Yes | Full sweep passes; run time compared with before | None |
-| 4 | `Restore` checks loaded maps, **report only** | Yes | A damaged map is logged and still opens | Read the logs after a week |
-| 5 | Turn the check on | Yes | A damaged map gets an error; the list still works | Open some of the oldest saved maps |
-| 6 | `web/` refuses unknown cell kinds | Yes | Render baselines unchanged | None |
+| Phase | Work | Automatic check | Manual check |
+| --- | --- | --- | --- |
+| 1 | Tests that record how damaged maps load today | New tests pass on unchanged code | None |
+| 2 | Add `Encounter`; convert **requests only** | Fixtures and OpenAPI file unchanged | Generate a skirmish and a boss fight |
+| 3 | Add `BattleMap`; `Generate` checks its result | Full sweep passes; run time compared with before | None |
+| 4 | **Report only:** load maps as today, run the check beside it, report a failure to Sentry | A damaged map is reported and still opens | Run the check once over all stored maps |
+| 5 | Load through `BattleMap.Restore`; remove the old path | A damaged map gets an error; the list still works | Open some of the oldest saved maps |
+| 6 | `web/` refuses unknown cell kinds and asks the user to reload | Render baselines unchanged | None |
+
+- All phases go test-first.
+- Until phase 5, loading does not go through the aggregate, so it is not yet the only way to get a map.
+- Phase 6 must be released before FR-008, because it only helps tabs that already have it.
 
 ### Cases
 
@@ -121,10 +140,17 @@ Each phase is one commit that can be reverted.
 - **Refused:** a walled-up door; a room outside the map; two arenas; no arena in a boss fight; swapped width and height; an empty grid; a missing room.
 - **Cannot be written:** a skirmish with a boss size; a boss fight without one.
 
-## 6. Not doing
+### What else changes
+
+- **Rename:** after phase 5 a damaged map cannot be renamed, only deleted, because Rename loads it first.
+- **Tests:** `AssertServerErrorAsync` in `SavedMapEndpointTests` accepts only `InvalidDataException` and must also accept the new one.
+- **Other code:** `MapEndpoints.cs:67-77` calls the generator. The list (`SavedMapEndpoints.cs:83`) keeps using `MapParameters`, so one bad row cannot break it.
+- **Documentation:** `api/AGENTS.md` describes the current shape and gains the names `BattleMap`, `Encounter` and `InvalidBattleMapException`.
+
+## 7. Not doing
 
 - No change to layouts: the same seed must give the same map.
 - No arena margin; that waits for the owner's answer on I3.
 - No repair of damaged maps, and no database migration.
 
-Names to register in `api/AGENTS.md` if this is built: `BattleMap`, `Encounter`, `InvalidBattleMapException`.
+**Before building:** this is a lesson document without a `## Progress` section. Run `/10x-plan` first; `/10x-implement` cannot read it.

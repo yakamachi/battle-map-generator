@@ -95,7 +95,12 @@ Files naming `EntityFrameworkCore`, without tests:
 | `api/Program.cs` | Yes | No, after phase 3 |
 | `api/Migrations/*` | Yes | Yes |
 
-**Success check:** `git grep -l EntityFrameworkCore -- 'api/*.cs'` lists only files in `api/Data/` and `api/Migrations/`.
+**Success check**, both parts:
+
+- `git grep -l EntityFrameworkCore -- 'api/*.cs'` lists only files in `api/Data/` and `api/Migrations/`.
+- `git grep -l AppDbContext -- 'api/Maps/*.cs'` lists nothing. Two comments that name it need rewording (`MapEndpoints.cs:23`, `SavedMapEndpoints.cs:16`).
+
+`Program.cs` may keep three calls that name the context: Identity's store, the key storage and the health check.
 
 **Limit of the proof:** replacing the storage of saved maps would touch only the adapter. Replacing EF Core completely would not, because Identity and the encryption keys use it too (`AppDbContext.cs:14`, `Program.cs:123`, `:164`).
 
@@ -110,18 +115,33 @@ Files naming `EntityFrameworkCore`, without tests:
 
 ## 5. Phases
 
+**Smaller first step (recommended):** a private `OwnedBy(db, owner)` helper inside `SavedMapEndpoints.cs` puts the ownership rule in one place in a few lines. Build the port only if isolation or testing with a fake library is wanted for its own sake.
+
+Phases of the full design:
+
 | Phase | Work | Automatic check | Manual check |
 | --- | --- | --- | --- |
+| 0 | Two missing tests: the list never reads grid columns; a delete during a rename gives 404 | They pass on unchanged code and fail when each rule is broken | None |
 | 1 | Add the port and adapter; move List, Get and Delete | `SavedMapEndpointTests` pass unedited | Open and delete a map |
 | 2 | Move Save and Rename, with the cap and the exception | Same tests pass unedited; OpenAPI file unchanged | Save and rename a map |
 | 3 | Move database setup from `Program.cs` into `api/Data/` | The success check above; startup tests pass with no database | None |
 
 Rules that must survive: an anonymous request never reaches the database, and Rename decodes the map before saving (`SavedMapEndpoints.cs:193-195`).
 
-**Order:** after phase 3 of `02-invariant-aggregate-refactor.md`, because the port uses `BattleMap`. On its own, this change has modest value.
+**Order:** after phase 5 of `02-invariant-aggregate-refactor.md`. The adapter calls `BattleMap.Restore`, and starting earlier would switch its check on too soon.
+
+### What else changes
+
+- **Save order:** today the 100-map cap is checked before the map is generated. The port reverses that, so a full library costs one extra generation, measured at about 0.1 ms. Accepted.
+- **Registration:** `IMapLibrary` is registered per request, like the context.
+- **Constants:** `MaxSavedMapsPerAccount` and `CapMessage` stay on `SavedMapEndpoints`, because tests use them.
+- **Title:** the endpoint keeps trimming and checking it.
+- **Two `SavedMap` classes:** the alias moves into the adapter; it does not disappear.
+- **Documentation:** `api/AGENTS.md` describes the current shape and must be updated.
 
 ## 6. Not doing
 
+- Not ready for `/10x-implement`: this lesson document has no `## Progress` section, so run `/10x-plan` first.
 - No wrapper around Identity.
 - No generic repository; one port for one library.
 - No change to the approximate 100-map cap. If the owner wants it exact, the adapter is the place.

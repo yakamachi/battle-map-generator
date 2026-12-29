@@ -24,8 +24,8 @@ Labels: **evidence** (seen in a file or a run), **inference**, **unknown**.
 | Battle map (mapa bitewna) | A finished layout of rooms and corridors on a grid | `prd.md:174`, `:184-186` | `GeneratedMap`, `api/Maps/MapModels.cs:48` |
 | Square (kratka) | One grid unit, drawn at 140 px | `prd.md:217-219` | Cell: `MapModels.cs:47`; pixels: `web/app/map/tileset.ts:5` |
 | Cell kind | What a square is, never how it looks | `AGENTS.md`, "Ownership split" | `CellKind`, `MapModels.cs:10-19` |
-| Room (pokój) | A rectangular floor area with walls and at least one door | `prd.md:178` | `Room`, `MapModels.cs:42` |
-| Corridor (korytarz) | A one-square-wide path between doors | `prd.md:134` | `CellKind.Corridor`, `BspGenerator.CarvePath`, `api/Maps/BspGenerator.cs:325` |
+| Room (pokój) | A rectangular floor area; in code it also has walls and at least one door | `prd.md:178` (count only) | `Room`, `MapModels.cs:42` |
+| Corridor (korytarz) | A path between rooms; in code one square wide, between doors | `prd.md:134` | `CellKind.Corridor`, `BspGenerator.CarvePath`, `api/Maps/BspGenerator.cs:325` |
 | Encounter (starcie) | What the map is for: a skirmish or a boss fight | `prd.md:176-178` | `EncounterType`, `MapModels.cs:21-25` |
 | Boss size | Large, Huge or Gargantuan; sets the smallest arena | `prd.md:181-182` | `BossSize`, `MapModels.cs:27-32`; `MinArenaSide`, `:118` |
 | Boss arena (arena bossa) | The one marked room for the boss | `prd.md:179-181` | `RoomKind.BossArena`, `CellKind.BossArena` |
