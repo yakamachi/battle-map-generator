@@ -1,0 +1,16 @@
+# Changed files that review.sh --base leaves out of the diff, one git glob per line, relative to
+# the repo root. The reviewer still gets their names.
+# EF Core migrations are deliberately not here: they can lose data, so they are reviewed.
+
+# Lock files
+**/package-lock.json
+
+# Generated files (CI fails if they do not match their source)
+web/app/api/schema.d.ts
+api/BattleMapGenerator.Api.json
+fixtures/grids/*.json
+web/app/map/tileset/*.json
+
+# Planning documents. context/foundation/ is reviewed: lessons.md there is part of the reviewer's rules.
+context/changes/**/*.md
+context/archive/**/*.md
