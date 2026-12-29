@@ -11,7 +11,7 @@ Built only from the artifacts linked below. Date: 2026-12-29.
 
 Excalidraw was unfamiliar code. L5 moved to my own project because it compares product documents with code, and this one has a PRD and a history of decisions.
 
-**Artifacts:** [repo map](https://github.com/yakamachi/excalidraw/blob/architect/repo-map/context/map/repo-map.md) · [research](https://github.com/yakamachi/excalidraw/blob/architect/repo-map/context/changes/export-flow-analysis/research.md) · [plan](https://github.com/yakamachi/excalidraw/blob/architect/extract-export-layout/context/changes/refactor-opportunities/plan.md) · [finished refactor](https://github.com/yakamachi/excalidraw/pull/1) · [domain notes](domain/01-domain-distillation.md)
+**Artifacts:** [repo map](https://github.com/yakamachi/excalidraw/blob/architect/repo-map/context/map/repo-map.md) · [research](https://github.com/yakamachi/excalidraw/blob/architect/extract-export-layout/context/changes/export-flow-analysis/research.md) · [plan](https://github.com/yakamachi/excalidraw/blob/architect/extract-export-layout/context/changes/refactor-opportunities/plan.md) · [finished refactor](https://github.com/yakamachi/excalidraw/pull/1) · [domain notes](domain/01-domain-distillation.md)
 
 ## 2. Project map (L2, Excalidraw)
 
