@@ -115,7 +115,15 @@ Files naming `EntityFrameworkCore`, without tests:
 
 ## 5. Phases
 
-**Smaller first step (recommended):** a private `OwnedBy(db, owner)` helper inside `SavedMapEndpoints.cs` puts the ownership rule in one place in a few lines. Build the port only if isolation or testing with a fake library is wanted for its own sake.
+**Smaller first step (owner's proposal, recommended):** an Entity Framework global query filter on `SavedMap`, defined once in `AppDbContext`. Every LINQ query on saved maps then returns only the signed-in user's maps, and the five hand-written filters go away. This replaces the `OwnedBy` helper that the review suggested. It has not been built or tested. Points to settle in `/10x-plan`:
+
+- **Read the user when a query runs, not in the constructor.** Checking the login can create the context before the request has a user.
+- **No user means no maps**, never all maps.
+- **Saving still sets `OwnerId`**, because the filter covers queries only.
+- **Tests that read the table directly** have no signed-in user and need `IgnoreQueryFilters()`.
+- **The filter can be bypassed** with `IgnoreQueryFilters()` or raw SQL, so the ownership tests stay.
+
+Build the port only if isolation or testing with a fake library is wanted for its own sake.
 
 Phases of the full design:
 

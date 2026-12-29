@@ -78,6 +78,8 @@ The plan was also carried out. The function went from 318 to 147 lines, and all 
 
 **"A map is always whole" as rule #1.** I go to the tool to get a map, and I should get one I can use, not something I still need to fix after saving it. Then I can think about the story I want to tell instead of preparing materials. The finished tool should include more, such as traps and puzzles; this rule covers only the layout underneath.
 
+**Entity Framework as the thing to separate.** The current code was a good choice for its time: LINQ is already an abstraction, and the methods are small. But an API that returns your own list, and not everybody else's, is a general rule. It belongs in one place that covers every query, instead of being repeated in each. For me that is about simplicity, readability and separation as well as safety. I proposed a global filter as the first step, in place of the helper the review suggested.
+
 **After the reviews.** I chose to fix the findings now, leave the handling of invalid sizes for a separate change, and keep the full L5 design as the target with the smaller step first.
 
 **What AI did:** it gathered the evidence, ranked the options, and wrote the code and the first version of these documents. I chose the flow and the option, approved the plan and each phase, and checked the exported images. The course skills were used only for the two final reviews; the earlier steps followed the lesson prompts without running the skills.
