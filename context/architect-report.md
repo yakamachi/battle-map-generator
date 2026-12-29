@@ -76,6 +76,8 @@ The plan was also carried out. The function went from 318 to 147 lines, and all 
 
 **Changing projects for L5.** I chose a project with real product documents over inventing the intentions behind Excalidraw.
 
+**"A map is always whole" as rule #1.** I go to the tool to get a map, and I should get one I can use, not something I still need to fix after saving it. Then I can think about the story I want to tell instead of preparing materials. The finished tool should include more, such as traps and puzzles; this rule covers only the layout underneath.
+
 **After the reviews.** I chose to fix the findings now, leave the handling of invalid sizes for a separate change, and keep the full L5 design as the target with the smaller step first.
 
 **What AI did:** it gathered the evidence, ranked the options, and wrote the code and the first version of these documents. I chose the flow and the option, approved the plan and each phase, and checked the exported images. The course skills were used only for the two final reviews; the earlier steps followed the lesson prompts without running the skills.
