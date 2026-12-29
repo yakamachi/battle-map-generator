@@ -1,0 +1,79 @@
+diff --git a/api/Maps/BspGenerator.cs b/api/Maps/BspGenerator.cs
+index e2678f6..1bcf317 100644
+--- a/api/Maps/BspGenerator.cs
++++ b/api/Maps/BspGenerator.cs
+@@ -107,7 +107,7 @@ public static class BspGenerator
+ 
+         var rest = new Node(area with { Width = area.Width - arenaLeaf });
+         var strip = new Node(area with { X = area.X + area.Width - arenaLeaf, Width = arenaLeaf });
+-        if (rng.NextInt(0, 2) == 0)
++        if (Random.Shared.Next(2) == 0)
+         {
+             strip = new Node(area with { Width = arenaLeaf });
+             rest = new Node(area with { X = area.X + arenaLeaf, Width = area.Width - arenaLeaf });
+diff --git a/api/Maps/SavedMapEndpoints.cs b/api/Maps/SavedMapEndpoints.cs
+index 982218f..ab4f625 100644
+--- a/api/Maps/SavedMapEndpoints.cs
++++ b/api/Maps/SavedMapEndpoints.cs
+@@ -89,11 +89,15 @@ public static class SavedMapEndpoints
+     private static async Task<Results<Ok<SavedMap>, NotFound>> Get(
+         Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken cancellationToken)
+     {
+-        var ownerId = OwnerId(user);
+         var row = await db.SavedMaps
+             .AsNoTracking()
+-            .SingleOrDefaultAsync(m => m.Id == id && m.OwnerId == ownerId, cancellationToken);
+-        return row is null ? TypedResults.NotFound() : TypedResults.Ok(ToSavedMap(row));
++            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
++        if (row is null || row.OwnerId != OwnerId(user))
++        {
++            return TypedResults.NotFound();
++        }
++
++        return TypedResults.Ok(ToSavedMap(row));
+     }
+ 
+     // The map is regenerated here from seed and parameters, so the stored grid is always genuine
+diff --git a/web/app/api/client.ts b/web/app/api/client.ts
+index c632a36..695ee7f 100644
+--- a/web/app/api/client.ts
++++ b/web/app/api/client.ts
+@@ -176,6 +176,10 @@ export async function renameSavedMap(id: string, title: string): Promise<SavedMa
+       body: { title: title.trim() },
+     });
+     if (data) return { ok: true, savedMap: data };
++    if (response.status === 401) {
++      window.location.assign("/login");
++      return { ok: false, error: { kind: "http", status: 401 } };
++    }
+     return { ok: false, error: libraryError(response, error) };
+   } catch (error) {
+     reportError("PATCH /api/maps/{id}", error);
+diff --git a/web/app/map/tileset.ts b/web/app/map/tileset.ts
+index 3cebd23..67ab07c 100644
+--- a/web/app/map/tileset.ts
++++ b/web/app/map/tileset.ts
+@@ -1,6 +1,5 @@
+ import type { CellKind, GeneratedMap } from "../api/client";
+ import atlasIndex from "./tileset/scribble-atlas.json";
+-import { mulberry32 } from "./prng";
+ 
+ export const TILE_SIZE = 140;
+ 
+@@ -67,7 +66,6 @@ export function drawOps(map: MapGrid): DrawOp[] {
+   const floors: DrawOp[] = [];
+   const walls: DrawOp[] = [];
+   const doors: DrawOp[] = [];
+-  const random = mulberry32(map.seed);
+ 
+   for (let cellY = 0; cellY < height; cellY++) {
+     for (let cellX = 0; cellX < width; cellX++) {
+@@ -78,7 +76,7 @@ export function drawOps(map: MapGrid): DrawOp[] {
+         // Every arena cell gets the decorative piece, so plain floors never do.
+         floors.push({ piece: "tiles_decorative", rotation: 0, cellX, cellY });
+       } else if (kind === "floor") {
+-        const piece: Piece = random() < CRACKED_CHANCE ? "tiles_cracked" : "tiles";
++        const piece: Piece = Math.random() < CRACKED_CHANCE ? "tiles_cracked" : "tiles";
+         floors.push({ piece, rotation: 0, cellX, cellY });
+       } else {
+         // Corridors and doors both lie on a plain tile; the door bar goes on top.

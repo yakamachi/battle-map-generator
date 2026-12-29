@@ -1,6 +1,6 @@
 # Battle Map Generator
 
-A DM toolkit that generates grid-aligned D&D battle maps. Monorepo: `api/` (ASP.NET Core, .NET 10) and `web/` (React Router SPA, TypeScript), deployed as one app on Azure App Service, plus `e2e/` (Playwright tests of the whole deployed shape: the .NET host serving the built SPA).
+A DM toolkit that generates grid-aligned D&D battle maps. Monorepo: `api/` (ASP.NET Core, .NET 10) and `web/` (React Router SPA, TypeScript), deployed as one app on Azure App Service, plus `e2e/` (Playwright tests of the whole deployed shape: the .NET host serving the built SPA) and `reviewer/` (an AI code reviewer for diffs; not deployed).
 
 ## Context
 
@@ -29,6 +29,7 @@ A DM toolkit that generates grid-aligned D&D battle maps. Monorepo: `api/` (ASP.
 - Shared fixture grids live in `fixtures/grids/*.json`: the API tests pin them and the web rendering tests draw them.
 - `web/`: rendering tests against the shared fixture grids.
 - End to end: the root `e2e/` package, Playwright in **Chrome and Firefox** (both required by the PRD), covering login, generate, regenerate and download. It tests the app as deployed (both sides together), so it lives outside `web/` and `api/`; tests of one side stay with that side (`api.Tests/`, `web/app/**/*.test.ts`).
+- `reviewer/`: `node --test reviewer/review.test.mjs` tests the script with a fake `claude`. After changing `reviewer/prompt.md` or `reviewer/schema.json`, also run `reviewer/check.sh`, which uses the real model and the Claude plan limit. See `reviewer/README.md`.
 - Tests gate merges, not deploys: `.github/workflows/ci.yml` runs them on every pull request to `main`, and its jobs are required checks.
 
 ## Deployment

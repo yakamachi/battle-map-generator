@@ -265,16 +265,16 @@ For M5L3: `CLAUDE_CODE_OAUTH_TOKEN` with `--restricted` is not tested yet. The c
 
 #### Automated
 
-- [ ] 2.1 Script syntax is valid: `bash -n reviewer/check.sh`
-- [ ] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs`
-- [ ] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree
-- [ ] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/`
-- [ ] 2.5 The real check passes twice in a row: `reviewer/check.sh`
-- [ ] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check
+- [x] 2.1 Script syntax is valid: `bash -n reviewer/check.sh`
+- [x] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs`
+- [x] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree
+- [x] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/`
+- [x] 2.5 The real check passes twice in a row: `reviewer/check.sh`
+- [x] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check
 
 #### Manual
 
-- [ ] 2.7 The flawed review explains each of the four problems correctly, not just the file names
-- [ ] 2.8 The clean review's comments are fair and useful
-- [ ] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main`
-- [ ] 2.10 Claude's usage page shows no extra charges after the runs
+- [x] 2.7 The flawed review explains each of the four problems correctly, not just the file names
+- [x] 2.8 The clean review's comments are fair and useful
+- [x] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main`
+- [x] 2.10 Claude's usage page shows no extra charges after the runs
