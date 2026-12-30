@@ -176,10 +176,6 @@ export async function renameSavedMap(id: string, title: string): Promise<SavedMa
       body: { title: title.trim() },
     });
     if (data) return { ok: true, savedMap: data };
-    if (response.status === 401) {
-      window.location.assign("/login");
-      return { ok: false, error: { kind: "http", status: 401 } };
-    }
     return { ok: false, error: libraryError(response, error) };
   } catch (error) {
     reportError("PATCH /api/maps/{id}", error);

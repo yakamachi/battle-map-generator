@@ -89,15 +89,11 @@ public static class SavedMapEndpoints
     private static async Task<Results<Ok<SavedMap>, NotFound>> Get(
         Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken cancellationToken)
     {
+        var ownerId = OwnerId(user);
         var row = await db.SavedMaps
             .AsNoTracking()
-            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
-        if (row is null || row.OwnerId != OwnerId(user))
-        {
-            return TypedResults.NotFound();
-        }
-
-        return TypedResults.Ok(ToSavedMap(row));
+            .SingleOrDefaultAsync(m => m.Id == id && m.OwnerId == ownerId, cancellationToken);
+        return row is null ? TypedResults.NotFound() : TypedResults.Ok(ToSavedMap(row));
     }
 
     // The map is regenerated here from seed and parameters, so the stored grid is always genuine
