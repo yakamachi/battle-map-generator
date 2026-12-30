@@ -349,28 +349,28 @@ If step 2 turns the check green, stop: the check must not become required until 
 - [x] 1.2 Reviewer tests pass — fa57ded
 - [x] 1.3 Deliberate breaks turn tests red — fa57ded
 - [x] 1.4 `ci.yml` and `action.yml` parse as YAML — fa57ded
-- [ ] 1.5 All CI jobs are green on the pull request, including `reviewer` and `dependencies`
+- [x] 1.5 All CI jobs are green on the pull request, including `reviewer` and `dependencies` — 0a47dfe
 
 #### Manual
 
 - [x] 1.6 Dependency graph is on in the repository settings — fa57ded
 - [x] 1.7 Comment text for all four outcomes reads well — fa57ded
-- [ ] 1.8 First pull request merged and Azure deploy succeeded
-- [ ] 1.9 `reviewer` and `dependencies` added to the required checks
+- [x] 1.8 First pull request merged and Azure deploy succeeded — 0a47dfe
+- [x] 1.9 `reviewer` and `dependencies` added to the required checks — 0a47dfe
 
 ### Phase 2: Workflows
 
 #### Automated
 
-- [ ] 2.1 Both workflow files parse as YAML
-- [ ] 2.2 Reviewer tests still pass
-- [ ] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label
-- [ ] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment
-- [ ] 2.5 Job log contains neither the token nor summary text
+- [x] 2.1 Both workflow files parse as YAML — 60b7337
+- [x] 2.2 Reviewer tests still pass — 60b7337
+- [x] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label — 60b7337
+- [x] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment — 60b7337
+- [x] 2.5 Job log contains neither the token nor summary text — 60b7337
 
 #### Manual
 
-- [ ] 2.6 Review comment is readable and its findings make sense
+- [x] 2.6 Review comment is readable and its findings make sense — 60b7337
 - [ ] 2.7 Second pull request merged and Azure deploy succeeded
 
 ### Phase 3: Live proof and closeout

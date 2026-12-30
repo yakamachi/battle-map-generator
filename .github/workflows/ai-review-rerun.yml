@@ -1,0 +1,46 @@
+name: AI review rerun
+
+# Adding the label ai-cr:review runs the AI review of the newest commit again. It restarts the original
+# run instead of starting another one, so the pull request keeps a single "ai-review" check.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+permissions:
+  actions: write
+  pull-requests: write
+
+jobs:
+  # Never make this a required check: it is skipped for every other label, and skipped counts as passed.
+  ai-review-rerun:
+    if: github.event.label.name == 'ai-cr:review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the review again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        # Tested by reviewer/workflows.test.mjs.
+        run: |
+          # First, so that the label can be added again whatever happens next.
+          gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/ai-cr%3Areview" >/dev/null ||
+            echo "::warning::Could not remove the label ai-cr:review. If it is still there, remove it before adding it again."
+
+          # Not the commit from the event: with a push right after the label, restarting the review of the old
+          # commit would stop the review of the new one.
+          head=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          run=$(gh api "repos/$GH_REPO/actions/workflows/ai-review.yml/runs?head_sha=$head" \
+            --jq "[.workflow_runs[] | select(any(.pull_requests[]; .number == $PR_NUMBER))][0] // empty | \"\(.id) \(.status)\"")
+          read -r id status <<<"$run"
+          if [ -z "$id" ]; then
+            echo "::error::There is no AI review of $head to run again. Push a commit to start one."
+            exit 1
+          elif [ "$status" != completed ]; then
+            echo "::notice::The AI review of $head is still running ($status), so it was not started again."
+          else
+            gh run rerun "$id"
+            echo "Started the AI review of $head again."
+          fi

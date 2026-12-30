@@ -3,7 +3,7 @@ project: "Battle Map Generator dla D&D (DM Toolkit)"
 version: 1
 status: draft                    # draft | active | locked
 created: 2026-09-22
-updated: 2026-12-29
+updated: 2026-12-30
 prd_version: 3
 main_goal: learn
 top_blocker: time
@@ -186,7 +186,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Weryfikacja adresu e-mail przy rejestracji** — Why parked: PRD §Non-Goals (wymagałaby usługi wysyłki poczty).
 - **Większa różnorodność układów (WFC lub dalsze reguły różnicujące walki z bossem)** — Why parked: PRD FR-003 (czyste BSP w MVP); minimum dla walki z bossem (arena) należy do S-03.
 - **Wydzielenie generatora do osobnego serwisu** — Why parked: `shape-notes.md` §Forward: post-MVP.
-- **Aktualizacja dokumentacji przez AI w CI** — Why parked: `shape-notes.md` §Forward: post-MVP; przy głównym ryzyku „czas” nie wchodzi do milestone'u. Druga część tego pomysłu, automatyczny code review, ruszyła poza milestone'em: skrypt recenzenta w `ai-code-reviewer` (2026-12-29), a uruchamianie go w CI będzie osobną zmianą.
+- **Aktualizacja dokumentacji przez AI w CI** — Why parked: `shape-notes.md` §Forward: post-MVP; przy głównym ryzyku „czas” nie wchodzi do milestone'u. Druga część tego pomysłu, automatyczny code review, ruszyła poza milestone'em: skrypt recenzenta powstał w `ai-code-reviewer` (2026-12-29), a `ci-cd-code-review` (2026-12-30) uruchamia go w CI przy każdym pull requeście.
 
 ## Milestone History
 

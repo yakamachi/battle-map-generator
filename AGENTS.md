@@ -29,8 +29,9 @@ A DM toolkit that generates grid-aligned D&D battle maps. Monorepo: `api/` (ASP.
 - Shared fixture grids live in `fixtures/grids/*.json`: the API tests pin them and the web rendering tests draw them.
 - `web/`: rendering tests against the shared fixture grids.
 - End to end: the root `e2e/` package, Playwright in **Chrome and Firefox** (both required by the PRD), covering login, generate, regenerate and download. It tests the app as deployed (both sides together), so it lives outside `web/` and `api/`; tests of one side stay with that side (`api.Tests/`, `web/app/**/*.test.ts`).
-- `reviewer/`: `node --test reviewer/review.test.mjs reviewer/publish.test.mjs` tests the scripts with a fake `claude` and a fake `gh`; the CI job `reviewer` runs both. After changing `reviewer/prompt.md` or `reviewer/schema.json`, also run `reviewer/check.sh`, which uses the real model and the Claude plan limit. See `reviewer/README.md`.
-- Tests gate merges, not deploys: `.github/workflows/ci.yml` runs them on every pull request to `main`, and its jobs are required checks (`reviewer` and `dependencies` once the owner adds them). The job `dependencies` fails when a pull request adds a package with a known vulnerability of high or critical severity.
+- `reviewer/`: `node --test reviewer/review.test.mjs reviewer/publish.test.mjs reviewer/workflows.test.mjs` tests the scripts, including those inside the two `ai-review` workflows, with a fake `claude` and a fake `gh`; the CI job `reviewer` runs all three. After changing `reviewer/prompt.md` or `reviewer/schema.json`, also run `reviewer/check.sh`, which uses the real model and the Claude plan limit. See `reviewer/README.md`.
+- Tests gate merges, not deploys: `.github/workflows/ci.yml` runs them on every pull request to `main`, and its jobs are required checks. The job `dependencies` fails when a pull request adds a package with a known vulnerability of high or critical severity.
+- `.github/workflows/ai-review.yml` runs the AI reviewer on every pull request to `main`: one comment, the label `ai-cr:passed` or `ai-cr:failed`, and the check `ai-review`, which is not required yet. The label `ai-cr:review` runs it again. Never add the type `labeled` to that workflow: any label could then turn a failed review green.
 
 ## Deployment
 
