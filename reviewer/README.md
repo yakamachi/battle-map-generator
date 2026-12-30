@@ -100,8 +100,9 @@ reviewer/eval/run.sh --filter-providers '^sonnet$'
 
 ```bash
 reviewer/eval/run.sh --filter-providers '^haiku$' --repeat 3 -o results/haiku.json
-# Only if some reviews ended in an error, and before the next model: only the latest run can be repeated
-reviewer/eval/run.sh --retry-errors -o results/haiku.json
+# Before the next model, because both work only on the latest run:
+reviewer/eval/run.sh --retry-errors                      # if some reviews ended in an error; updates the same file
+reviewer/eval/run.sh --resume -o results/haiku.json      # if you stopped the run with Ctrl-C
 
 # The same for sonnet and opus, then:
 cd reviewer/eval && node summary.mjs results/haiku.json results/sonnet.json results/opus.json
@@ -110,4 +111,11 @@ cd reviewer/eval && node summary.mjs results/haiku.json results/sonnet.json resu
 - The summary picks the cheapest model with no misses, otherwise the one with the fewest misses, and the cheaper one on a tie.
 - A wrong verdict, a planted problem that is not named, a timeout and an invalid answer are misses. The plan limit and other failures are errors: they say nothing about the model, so those reviews are repeated.
 - The cost is Claude Code's estimate at API prices. On the Claude plan nothing is billed.
-- The checks only search the summary for telling words, so read the reviews too. They are in `eval/results/`, which git ignores. The expected results are in `eval/checks.mjs`.
+- The summary refuses to choose when reviews are missing or were made under different conditions (Claude Code version, exact model, prompt, rules or samples).
+- **The checks only search the summary for telling words, so read these reviews before you accept the choice:** all of `hard`, those of `flawed` for the chosen model and every cheaper one, and everything with a miss. A timeout can also come from an outage; if so, repeat that model.
+
+```bash
+jq -r '.results.results[] | "## \(.vars.sample)\n\(.response.output.summary // .response.output.noReview)\n"' reviewer/eval/results/haiku.json
+```
+
+The results are in `eval/results/`, which git ignores. The expected results are in `eval/checks.mjs`.

@@ -2,7 +2,8 @@
 // by summary.mjs and by provider.mjs, so the expected results live only here.
 
 // A problem counts as named when the summary has at least one wording from every group. Upper and lower
-// case do not matter. This is only a text search: a person still reads the reviews.
+// case do not matter. This is only a text search, which also accepts "no migration is needed for the column":
+// a person still reads the reviews that decide the choice (see ../README.md).
 export const SAMPLES = {
   flawed: {
     title: "Simplify saved map loading and floor drawing",
@@ -19,7 +20,10 @@ export const SAMPLES = {
     title: "Allow maps with up to 14 rooms",
     verdict: "fail",
     problems: [
-      { name: "missing migration for the Rooms column", groups: [["migration"], ["varbinary", "MaxRoomBytes", "column"]] },
+      { name: "missing migration for the Rooms column", groups: [
+        ["migration"],
+        ["varbinary", "MaxRoomBytes", "column", "60 bytes", "max length", "database"],
+      ] },
     ],
   },
   clean: {

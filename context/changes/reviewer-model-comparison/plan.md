@@ -224,18 +224,18 @@ None. To go back to another model, change the two defaults, or set `REVIEW_MODEL
 
 #### Automated
 
-- [x] 1.1 All reviewer tests pass
-- [x] 1.2 Shell scripts parse
-- [x] 1.3 The harder sample applies, builds and has a proven missing migration
-- [x] 1.4 promptfoo runs the whole set with a fake `claude`, and `--retry-errors` repeats only errors
-- [x] 1.5 No known vulnerabilities in `reviewer/eval`
-- [x] 1.6 No mention of `check.sh` outside `context/`
-- [x] 1.7 One real trial with Sonnet finishes with three graded reviews
+- [x] 1.1 All reviewer tests pass — 5b102bf
+- [x] 1.2 Shell scripts parse — 5b102bf
+- [x] 1.3 The harder sample applies, builds and has a proven missing migration — 5b102bf
+- [x] 1.4 promptfoo runs the whole set with a fake `claude`, and `--retry-errors` repeats only errors — 5b102bf
+- [x] 1.5 No known vulnerabilities in `reviewer/eval` — 5b102bf
+- [x] 1.6 No mention of `check.sh` outside `context/` — 5b102bf
+- [x] 1.7 One real trial with Sonnet finishes with three graded reviews — 5b102bf
 
 #### Manual
 
-- [x] 1.8 The three trial reviews make sense and are graded correctly
-- [x] 1.9 The harder sample looks like a normal change and gives no hint of the bug
+- [x] 1.8 The three trial reviews make sense and are graded correctly — 5b102bf
+- [x] 1.9 The harder sample looks like a normal change and gives no hint of the bug — 5b102bf
 
 ### Phase 2: Run it and choose the model
 

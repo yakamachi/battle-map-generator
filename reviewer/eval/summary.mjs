@@ -4,7 +4,7 @@
 //   node reviewer/eval/summary.mjs results/haiku.json results/sonnet.json results/opus.json
 //
 // The saved answers are graded again with checks.mjs, so a corrected check needs no new reviews.
-// Exit codes: 0 a model was chosen, 1 the results are not complete, so there is no choice, 2 wrong usage.
+// Exit codes: 0 a model was chosen, 1 the results are not complete or not comparable, so there is no choice, 2 wrong usage.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { SAMPLES, grade } from "./checks.mjs";
@@ -36,6 +36,8 @@ export function summarize(rows) {
       reviews.push(...graded.map(({ response }) => ({
         sample,
         checks: grade(sample, response.output),
+        finished: !response.output.noReview,
+        conditions: response.metadata?.conditions ?? "unknown",
         cost: response.cost,
         durationMs: response.metadata?.durationMs,
         models: response.metadata?.models ?? [],
@@ -43,46 +45,55 @@ export function summarize(rows) {
     }
     const costs = known(reviews.map((r) => r.cost));
     const times = known(reviews.map((r) => r.durationMs));
-    if (reviews.length > 0 && costs.length === 0) problems.push(`${model} has no cost`);
+    const exact = [...new Set(reviews.flatMap((r) => r.models))].sort();
+    // A review that ran out of time has no cost. A finished one without a cost means something is wrong.
+    const unknown = reviews.filter((r) => r.finished && typeof r.cost !== "number").length;
+    if (unknown > 0) problems.push(`${model} has ${unknown} finished reviews without a cost`);
+    if (exact.length > 1) problems.push(`${model} was more than one exact model: ${exact.join(", ")}`);
     return {
       model,
       reviews,
       misses: reviews.flatMap((r) => r.checks.filter((c) => !c.pass).map((c) => `${model}, ${r.sample}: ${c.reason}`)),
       cost: costs.length ? average(costs) : undefined,
+      costsKnown: costs.length,
       medianMs: times.length ? median(times) : undefined,
       longestMs: times.length ? Math.max(...times) : undefined,
-      exact: [...new Set(reviews.flatMap((r) => r.models))].sort(),
+      exact,
     };
   });
+  const conditions = [...new Set(models.flatMap((m) => m.reviews.map((r) => r.conditions)))].sort();
+  if (conditions.length > 1) problems.push(`the reviews were made under different conditions: ${conditions.join("; ")}`);
+  const price = (m) => m.cost ?? Number.MAX_VALUE;
   const chosen = problems.length > 0 ? undefined
-    : [...models].sort((a, b) => a.misses.length - b.misses.length || a.cost - b.cost)[0].model;
-  return { models, problems, chosen };
+    : [...models].sort((a, b) => a.misses.length - b.misses.length || price(a) - price(b))[0].model;
+  return { models, problems, conditions, chosen };
 }
 
 function found(reviews, sample) {
   const checks = reviews.filter((r) => r.sample === sample).flatMap((r) => r.checks.slice(1));
-  return checks.length ? `${checks.filter((c) => c.pass).length} of ${checks.length}` : "none planted";
+  return checks.length ? `${checks.filter((c) => c.pass).length} of ${checks.length}` : "no reviews";
 }
 
-export function toMarkdown({ models, problems, chosen }) {
+export function toMarkdown({ models, problems, conditions, chosen }) {
   const planted = Object.keys(SAMPLES).filter((sample) => SAMPLES[sample].problems.length > 0);
   const header = ["Model", "Correct verdicts", ...planted.map((s) => `Problems found (${s})`), "Misses", "Time, median", "Time, longest", "Estimated cost per review", "Exact model"];
-  const lines = models.map(({ model, reviews, misses, cost, medianMs, longestMs, exact }) => [
+  const lines = models.map(({ model, reviews, misses, cost, costsKnown, medianMs, longestMs, exact }) => [
     `\`${model}\``,
     `${reviews.filter((r) => r.checks[0].pass).length} of ${reviews.length}`,
     ...planted.map((sample) => found(reviews, sample)),
     misses.length,
     medianMs === undefined ? "?" : seconds(medianMs),
     longestMs === undefined ? "?" : seconds(longestMs),
-    cost === undefined ? "?" : `$${cost.toFixed(3)}`,
+    cost === undefined ? "?" : `$${cost.toFixed(3)}${costsKnown < reviews.length ? ` (known for ${costsKnown} of ${reviews.length})` : ""}`,
     exact.join(", ") || "?",
   ]);
   const table = [header, header.map(() => "---"), ...lines].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
   const misses = models.flatMap((m) => m.misses);
   return [
     table,
+    `Conditions: ${conditions.join("; ") || "none"}`,
     misses.length ? `Misses:\n\n${misses.map((miss) => `- ${miss}`).join("\n")}` : "No misses.",
-    chosen ? `Chosen model: \`${chosen}\`` : `No model chosen, the results are not complete:\n\n${problems.map((p) => `- ${p}`).join("\n")}`,
+    chosen ? `Chosen model: \`${chosen}\`` : `No model chosen, the results are not complete or not comparable:\n\n${problems.map((p) => `- ${p}`).join("\n")}`,
   ].join("\n\n");
 }
 
