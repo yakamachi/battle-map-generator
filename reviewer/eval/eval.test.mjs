@@ -87,11 +87,20 @@ test("every sample has a diff, and the promptfoo config uses every sample and mo
   assert.match(config, /value: file:\/\/checks\.mjs/);
 });
 
-test("the script and the pipeline use the model that the comparison chose", () => {
-  const read = (...path) => readFileSync(join(REVIEWER_DIR, ...path), "utf8");
-  const chosen = read("eval", "RESULTS.md").match(/^Chosen model: `(\w+)`$/m)[1];
-  assert.equal(read("review.sh").match(/^MODEL=\$\{REVIEW_MODEL:-(\w+)\}$/m)[1], chosen);
-  assert.equal(read("..", ".github", "actions", "ai-reviewer", "action.yml").match(/^ {2}model:\n(?: {4}.*\n)*? {4}default: (\w+)$/m)[1], chosen);
+test("the script and the pipeline use the model named in RESULTS.md", () => {
+  const read = (path) => readFileSync(join(REVIEWER_DIR, "..", path), "utf8");
+  const model = (path, pattern) => {
+    const match = read(path).match(pattern);
+    assert.ok(match, `${path}: no model found`);
+    return match[1];
+  };
+  const inUse = model("reviewer/eval/RESULTS.md", /^Model in use: `([\w.-]+)`$/m);
+  const action = ".github/actions/ai-reviewer/action.yml";
+  assert.equal(model("reviewer/review.sh", /^MODEL=\$\{REVIEW_MODEL:-([\w.-]+)\}$/m), inUse);
+  assert.equal(model(action, /^ {2}model:\n(?: {4}.*\n)*? {4}default: ([\w.-]+)$/m), inUse);
+  // Nothing on the way may replace the default.
+  assert.match(read(action), /^ +REVIEW_MODEL: \$\{\{ inputs\.model \}\}$/m);
+  assert.doesNotMatch(read(".github/workflows/ai-review.yml"), /^\s*(model|REVIEW_MODEL):/m);
 });
 
 describe("provider", () => {

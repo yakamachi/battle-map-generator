@@ -34,7 +34,7 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | Setting (environment) | Default | Meaning |
 | --- | --- | --- |
 | `REVIEW_ROOT` | this repo | The checkout to review. The script, prompt and rules always come from the reviewer's own checkout. |
-| `REVIEW_MODEL` | `haiku` | Claude model, chosen in [`eval/RESULTS.md`](eval/RESULTS.md). The pipeline has the same default in `.github/actions/ai-reviewer/action.yml`. |
+| `REVIEW_MODEL` | `sonnet` | Claude model, chosen in [`eval/RESULTS.md`](eval/RESULTS.md). The pipeline has the same default in `.github/actions/ai-reviewer/action.yml`. |
 | `REVIEW_MAX_DIFF_BYTES` | `150000` | Size limit for the diff |
 | `REVIEW_MAX_TURNS` | `20` | How many steps Claude may take |
 | `REVIEW_TIMEOUT` | `300` | Time limit in seconds |
@@ -93,7 +93,7 @@ CI runs all four on every pull request.
 **After every change to `prompt.md` or `schema.json`**, check the pipeline's model (three reviews):
 
 ```bash
-reviewer/eval/run.sh --filter-providers '^haiku$'
+reviewer/eval/run.sh --filter-providers '^sonnet$'
 ```
 
 **To compare the models**, run each one three times, one after another, and let the summary choose (27 reviews):
@@ -117,5 +117,7 @@ cd reviewer/eval && node summary.mjs results/haiku.json results/sonnet.json resu
 ```bash
 jq -r '.results.results[] | "## \(.vars.sample)\n\(.response.output.summary // .response.output.noReview)\n"' reviewer/eval/results/haiku.json
 ```
+
+**To record a new result**, replace the table in `eval/RESULTS.md` and update the text around it. If the model changes, change its line "Model in use", the defaults in `review.sh` and `.github/actions/ai-reviewer/action.yml`, the expected model in `review.test.mjs`, and the check command here and in the root `AGENTS.md`.
 
 The results are in `eval/results/`, which git ignores. The expected results are in `eval/checks.mjs`.
