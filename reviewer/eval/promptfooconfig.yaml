@@ -1,0 +1,30 @@
+# Runs reviewer/review.sh with each model on each sample. Start it with run.sh, never in CI: every
+# review uses the Claude plan limit. The expected results are in checks.mjs.
+description: AI code reviewer, model comparison
+
+prompts:
+  - "{{sample}}"
+
+providers:
+  - id: file://provider.mjs
+    label: haiku
+    config: { model: haiku }
+  - id: file://provider.mjs
+    label: sonnet
+    config: { model: sonnet }
+  - id: file://provider.mjs
+    label: opus
+    config: { model: opus }
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://checks.mjs
+
+tests:
+  - vars: { sample: flawed }
+  - vars: { sample: hard }
+  - vars: { sample: clean }
+
+evaluateOptions:
+  maxConcurrency: 3
