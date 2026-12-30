@@ -345,16 +345,16 @@ If step 2 turns the check green, stop: the check must not become required until 
 
 #### Automated
 
-- [x] 1.1 Scripts parse with `bash -n` — fa57ded
-- [x] 1.2 Reviewer tests pass — fa57ded
-- [x] 1.3 Deliberate breaks turn tests red — fa57ded
-- [x] 1.4 `ci.yml` and `action.yml` parse as YAML — fa57ded
+- [x] 1.1 Scripts parse with `bash -n` — 0a47dfe
+- [x] 1.2 Reviewer tests pass — 0a47dfe
+- [x] 1.3 Deliberate breaks turn tests red — 0a47dfe
+- [x] 1.4 `ci.yml` and `action.yml` parse as YAML — 0a47dfe
 - [x] 1.5 All CI jobs are green on the pull request, including `reviewer` and `dependencies` — 0a47dfe
 
 #### Manual
 
-- [x] 1.6 Dependency graph is on in the repository settings — fa57ded
-- [x] 1.7 Comment text for all four outcomes reads well — fa57ded
+- [x] 1.6 Dependency graph is on in the repository settings — 0a47dfe
+- [x] 1.7 Comment text for all four outcomes reads well — 0a47dfe
 - [x] 1.8 First pull request merged and Azure deploy succeeded — 0a47dfe
 - [x] 1.9 `reviewer` and `dependencies` added to the required checks — 0a47dfe
 
@@ -362,28 +362,28 @@ If step 2 turns the check green, stop: the check must not become required until 
 
 #### Automated
 
-- [x] 2.1 Both workflow files parse as YAML — 60b7337
-- [x] 2.2 Reviewer tests still pass — 60b7337
-- [x] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label — 60b7337
-- [x] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment — 60b7337
-- [x] 2.5 Job log contains neither the token nor summary text — 60b7337
+- [x] 2.1 Both workflow files parse as YAML — b94e6e2
+- [x] 2.2 Reviewer tests still pass — b94e6e2
+- [x] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label — b94e6e2
+- [x] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment — b94e6e2
+- [x] 2.5 Job log contains neither the token nor summary text — b94e6e2
 
 #### Manual
 
-- [x] 2.6 Review comment is readable and its findings make sense — 60b7337
-- [ ] 2.7 Second pull request merged and Azure deploy succeeded
+- [x] 2.6 Review comment is readable and its findings make sense — b94e6e2
+- [x] 2.7 Second pull request merged and Azure deploy succeeded — b94e6e2
 
 ### Phase 3: Live proof and closeout
 
 #### Automated
 
-- [ ] 3.1 Flawed sample gives a red `ai-review` and `ai-cr:failed`
-- [ ] 3.2 An unrelated label leaves the check red and starts no new run
-- [ ] 3.3 The fixed change turns the check green, switches the label and keeps one comment
-- [ ] 3.4 Trial pull request closed without merging and its branch deleted
-- [ ] 3.5 Docs-only closeout pull request shows green, "Nothing to review" and no result label
+- [x] 3.1 Flawed sample gives a red `ai-review` and `ai-cr:failed` — b94e6e2
+- [x] 3.2 An unrelated label leaves the check red and starts no new run — b94e6e2
+- [x] 3.3 The fixed change turns the check green, switches the label and keeps one comment — b94e6e2
+- [x] 3.4 Trial pull request closed without merging and its branch deleted — b94e6e2
+- [x] 3.5 Docs-only closeout pull request shows green, "Nothing to review" and no result label — b94e6e2
 
 #### Manual
 
-- [ ] 3.6 Three Champion screenshots taken
-- [ ] 3.7 Trial review names the planted problems correctly
+- [x] 3.6 Three Champion screenshots taken — b94e6e2
+- [x] 3.7 Trial review names the planted problems correctly — b94e6e2
