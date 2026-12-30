@@ -40,9 +40,9 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | `REVIEW_TIMEOUT` | `300` | Time limit in seconds |
 | `PR_TITLE`, `PR_BODY` | empty | Description of the change |
 
-## Showing the result on a pull request
+## In pull requests
 
-`publish.sh` turns the outcome of `review.sh` into one comment, one label and an exit code for the check. It needs `gh` and `jq`; the environment variables are listed at the top of the script.
+`.github/workflows/ai-review.yml` reviews every pull request to `main` when it is opened or reopened and after every push. A new push stops the review that is still running. The result is one comment, updated each time, one label and the check `ai-review`:
 
 | `review.sh` | Check | Label | Comment |
 | --- | --- | --- | --- |
@@ -51,7 +51,13 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | 3 | green | none | nothing to review |
 | anything else | red | none | no review, and why |
 
-`.github/actions/ai-reviewer` is the action that installs Claude Code and runs `review.sh` in GitHub Actions. No workflow uses it yet.
+**To run a review again**, add the label `ai-cr:review`. It disappears and the review of the newest commit starts over, or nothing happens if one is still running. It uses the title and description from the last push, so push a commit if you changed them.
+
+- The scripts, prompt and rules come from `main`. A pull request that changes the reviewer is still reviewed by the old one.
+- Pull requests from forks are not reviewed, because GitHub does not give them the token. Their check is red.
+- The check is not required yet. See `context/foundation/infrastructure.md`.
+
+`.github/actions/ai-reviewer` installs Claude Code and runs `review.sh`. `publish.sh` turns its outcome into the comment, the label and the exit code that decides the check. It needs `gh` and `jq`; the environment variables are listed at the top of the script.
 
 ## When a change fails
 

@@ -1,0 +1,87 @@
+name: AI review
+
+# Reviews every pull request to main with the reviewer from reviewer/: one comment, one label and the
+# check "ai-review". How it works and how to run it again: reviewer/README.md.
+#
+# Never add the type "labeled" here. GitHub counts a skipped job as passed and only looks at the newest
+# run, so adding any label could turn a failed review green or cancel a running one. The label that runs
+# a review again has its own workflow, ai-review-rerun.yml.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A new push stops the review of the previous commit, to save plan usage.
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # No "if" on the job, because a skipped job would be green.
+  ai-review:
+    runs-on: ubuntu-latest
+    # The review stops itself after 5 minutes and the installation after 3.
+    timeout-minutes: 15
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # GitHub gives forks neither the secret nor the right to comment.
+      - name: Refuse pull requests from forks
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Pull requests from forks are not reviewed. A maintainer can push the branch to this repository."
+          exit 1
+
+      # The action, scripts, prompt and rules come from main, so a pull request cannot change its own
+      # reviewer. This checkout comes first, because it empties the workspace.
+      - name: Check out main
+        id: main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      # Only read, never run. The full history is needed to find where the branch left main. No GitHub
+      # token stays behind in files that Claude can open.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Otherwise the label of the previous commit would stay while this one is reviewed.
+      - name: Remove the previous result label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: reviewer/publish.sh start
+
+      - name: Review
+        id: review
+        uses: ./.github/actions/ai-reviewer
+        with:
+          oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          review-root: ${{ github.workspace }}/pr
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          base: origin/main
+          pr-title: ${{ github.event.pull_request.title }}
+          pr-body: ${{ github.event.pull_request.body }}
+
+      # Its exit code decides the check. It also runs when a step above failed, because "no review" needs
+      # a comment too. A cancelled run says nothing: a newer one is already on its way.
+      - name: Publish the result
+        if: ${{ !cancelled() && steps.main.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT_CODE: ${{ steps.review.outputs.exit-code }}
+          REVIEW_FILE: ${{ steps.review.outputs.review-file }}
+          LOG_FILE: ${{ steps.review.outputs.log-file }}
+        run: reviewer/publish.sh result "$EXIT_CODE" "$REVIEW_FILE" "$LOG_FILE"

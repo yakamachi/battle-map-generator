@@ -1,0 +1,42 @@
+name: AI review rerun
+
+# Adding the label ai-cr:review runs the AI review of the newest commit again. It restarts the original
+# run instead of starting another one, so the pull request keeps a single "ai-review" check.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+permissions:
+  actions: write
+  pull-requests: write
+
+jobs:
+  # Never make this a required check: it is skipped for every other label, and skipped counts as passed.
+  ai-review-rerun:
+    if: github.event.label.name == 'ai-cr:review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the review again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # First, so that the label can be added again whatever happens next.
+          gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/ai-cr%3Areview" >/dev/null
+
+          run=$(gh run list --workflow ai-review.yml --commit "$HEAD_SHA" --limit 1 \
+            --json databaseId,status --jq '.[] | "\(.databaseId) \(.status)"')
+          read -r id status <<<"$run"
+          if [ -z "$id" ]; then
+            echo "::error::There is no AI review of $HEAD_SHA to run again. Push a commit to start one."
+            exit 1
+          elif [ "$status" != completed ]; then
+            echo "::notice::The AI review of $HEAD_SHA is still running ($status), so it was not started again."
+          else
+            gh run rerun "$id"
+            echo "Started the AI review of $HEAD_SHA again."
+          fi

@@ -128,8 +128,9 @@ phase lands; before that, the gate is `planned`.
 | contract drift | CI | required (wired; `ci.yml` job `contract`) | API/client schema drift |
 | visual diff (deterministic) | CI on PR | required (wired; `ci.yml` job `visual`) | rendering regressions on the 3 pinned screens |
 | e2e on critical flows | CI on PR | required (wired; `ci.yml` job `e2e`) | broken critical flows, Chromium + Firefox |
-| reviewer scripts | local + CI | required once the owner adds it (`ci.yml` job `reviewer`) | the AI reviewer or its result being reported wrongly |
-| dependency review | CI on PR | required once the owner adds it (`ci.yml` job `dependencies`) | new packages with known high or critical vulnerabilities |
+| reviewer scripts | local + CI | required (wired; `ci.yml` job `reviewer`) | the AI reviewer or its result being reported wrongly |
+| dependency review | CI on PR | required (wired; `ci.yml` job `dependencies`) | new packages with known high or critical vulnerabilities |
+| AI code review | CI on PR | not required yet (wired; `ai-review.yml`) | bugs, security problems and broken written rules in the diff |
 | invariant sweep | local + CI | required after §3 Phase 1 | invalid grids for untested combinations; boss arena size |
 | determinism | local + CI | required (wired; `ci.yml` jobs `api`, `web-tests`) | same seed producing a different map or variant |
 | rate-limit ceiling | local + CI | required after §3 Phase 3 | quota exhaustion via account cycling |
