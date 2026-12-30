@@ -23,20 +23,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Tested by reviewer/workflows.test.mjs.
         run: |
           # First, so that the label can be added again whatever happens next.
-          gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/ai-cr%3Areview" >/dev/null
+          gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/ai-cr%3Areview" >/dev/null ||
+            echo "::warning::Could not remove the label ai-cr:review. If it is still there, remove it before adding it again."
 
-          run=$(gh run list --workflow ai-review.yml --commit "$HEAD_SHA" --limit 1 \
-            --json databaseId,status --jq '.[] | "\(.databaseId) \(.status)"')
+          # Not the commit from the event: with a push right after the label, restarting the review of the old
+          # commit would stop the review of the new one.
+          head=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          run=$(gh api "repos/$GH_REPO/actions/workflows/ai-review.yml/runs?head_sha=$head" \
+            --jq "[.workflow_runs[] | select(any(.pull_requests[]; .number == $PR_NUMBER))][0] // empty | \"\(.id) \(.status)\"")
           read -r id status <<<"$run"
           if [ -z "$id" ]; then
-            echo "::error::There is no AI review of $HEAD_SHA to run again. Push a commit to start one."
+            echo "::error::There is no AI review of $head to run again. Push a commit to start one."
             exit 1
           elif [ "$status" != completed ]; then
-            echo "::notice::The AI review of $HEAD_SHA is still running ($status), so it was not started again."
+            echo "::notice::The AI review of $head is still running ($status), so it was not started again."
           else
             gh run rerun "$id"
-            echo "Started the AI review of $HEAD_SHA again."
+            echo "Started the AI review of $head again."
           fi

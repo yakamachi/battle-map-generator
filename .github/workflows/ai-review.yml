@@ -39,8 +39,21 @@ jobs:
           echo "::error::Pull requests from forks are not reviewed. A maintainer can push the branch to this repository."
           exit 1
 
-      # The action, scripts, prompt and rules come from main, so a pull request cannot change its own
-      # reviewer. This checkout comes first, because it empties the workspace.
+      # Somebody can restart an old run by hand. Its label and comment would end up on the newer code.
+      # Tested by reviewer/workflows.test.mjs.
+      - name: Refuse outdated commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          if [ "$newest" != "$HEAD_SHA" ]; then
+            echo "::error::$HEAD_SHA is not the newest commit of this pull request, so it is not reviewed."
+            exit 1
+          fi
+
+      # The action, scripts, prompt and rules come from main, so a pull request is not reviewed by its own
+      # version of them. Only this file comes from the pull request. This checkout comes first, because it
+      # empties the workspace.
       - name: Check out main
         id: main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,6 +79,8 @@ jobs:
 
       - name: Review
         id: review
+        # Shorter than the limit of the job, which would count as cancelled and leave no comment.
+        timeout-minutes: 10
         uses: ./.github/actions/ai-reviewer
         with:
           oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -76,7 +91,7 @@ jobs:
           pr-body: ${{ github.event.pull_request.body }}
 
       # Its exit code decides the check. It also runs when a step above failed, because "no review" needs
-      # a comment too. A cancelled run says nothing: a newer one is already on its way.
+      # a comment too. A cancelled run says nothing, because usually a newer one is already on its way.
       - name: Publish the result
         if: ${{ !cancelled() && steps.main.outcome == 'success' }}
         env:

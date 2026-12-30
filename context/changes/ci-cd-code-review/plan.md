@@ -362,15 +362,15 @@ If step 2 turns the check green, stop: the check must not become required until 
 
 #### Automated
 
-- [x] 2.1 Both workflow files parse as YAML
-- [x] 2.2 Reviewer tests still pass
-- [ ] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label
-- [ ] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment
-- [ ] 2.5 Job log contains neither the token nor summary text
+- [x] 2.1 Both workflow files parse as YAML — 60b7337
+- [x] 2.2 Reviewer tests still pass — 60b7337
+- [x] 2.3 `ai-review` finishes on its own pull request with a verdict, one comment and the matching label — 60b7337
+- [x] 2.4 Adding `ai-cr:review` restarts the review and leaves one comment — 60b7337
+- [x] 2.5 Job log contains neither the token nor summary text — 60b7337
 
 #### Manual
 
-- [ ] 2.6 Review comment is readable and its findings make sense
+- [x] 2.6 Review comment is readable and its findings make sense — 60b7337
 - [ ] 2.7 Second pull request merged and Azure deploy succeeded
 
 ### Phase 3: Live proof and closeout
