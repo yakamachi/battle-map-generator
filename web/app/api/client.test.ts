@@ -46,6 +46,16 @@ describe("library calls", () => {
     expect(go).toHaveBeenCalledExactlyOnceWith("/login?expired=1");
   });
 
+  test("a 401 on rename sends the user to the expired-session login too", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+    const go = vi.spyOn(sessionRedirect, "go").mockImplementation(() => {});
+    expect(await renameSavedMap(MAP_ID, "Boss lair")).toEqual({
+      ok: false,
+      error: { kind: "http", status: 401 },
+    });
+    expect(go).toHaveBeenCalledExactlyOnceWith("/login?expired=1");
+  });
+
   test("a 429 is rate-limited and does not redirect", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 429 }));
     const go = vi.spyOn(sessionRedirect, "go").mockImplementation(() => {});
