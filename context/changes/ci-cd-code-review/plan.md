@@ -371,19 +371,19 @@ If step 2 turns the check green, stop: the check must not become required until 
 #### Manual
 
 - [x] 2.6 Review comment is readable and its findings make sense — 60b7337
-- [ ] 2.7 Second pull request merged and Azure deploy succeeded
+- [x] 2.7 Second pull request merged and Azure deploy succeeded — b94e6e2
 
 ### Phase 3: Live proof and closeout
 
 #### Automated
 
-- [ ] 3.1 Flawed sample gives a red `ai-review` and `ai-cr:failed`
-- [ ] 3.2 An unrelated label leaves the check red and starts no new run
-- [ ] 3.3 The fixed change turns the check green, switches the label and keeps one comment
-- [ ] 3.4 Trial pull request closed without merging and its branch deleted
+- [x] 3.1 Flawed sample gives a red `ai-review` and `ai-cr:failed` — b94e6e2
+- [x] 3.2 An unrelated label leaves the check red and starts no new run — b94e6e2
+- [x] 3.3 The fixed change turns the check green, switches the label and keeps one comment — b94e6e2
+- [x] 3.4 Trial pull request closed without merging and its branch deleted — b94e6e2
 - [ ] 3.5 Docs-only closeout pull request shows green, "Nothing to review" and no result label
 
 #### Manual
 
-- [ ] 3.6 Three Champion screenshots taken
-- [ ] 3.7 Trial review names the planted problems correctly
+- [x] 3.6 Three Champion screenshots taken — b94e6e2
+- [x] 3.7 Trial review names the planted problems correctly — b94e6e2
