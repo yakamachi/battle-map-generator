@@ -1,0 +1,96 @@
+# Runs reviewer/review.sh with a pinned Claude Code. It only reports what happened: reviewer/publish.sh
+# turns the exit code into a comment, a label and the colour of the check.
+#
+# Use it from a checkout of main and point review-root at a second checkout with the pull request's
+# code, so a pull request cannot change its own reviewer.
+name: AI reviewer
+description: Review a change with Claude and report the exit code and the files of review.sh
+
+inputs:
+  oauth-token:
+    description: Claude plan token, made with "claude setup-token"
+    required: true
+  review-root:
+    description: Absolute path of the checkout to review. Its code is read, never run.
+    required: true
+  base:
+    description: Git ref in review-root to compare with
+    required: true
+  pr-title:
+    description: Title of the pull request
+    required: false
+    default: ""
+  pr-body:
+    description: Description of the pull request
+    required: false
+    default: ""
+  model:
+    description: Claude model
+    required: false
+    default: sonnet
+  claude-version:
+    description: Claude Code version. review.sh needs 2.1.248 or later.
+    required: false
+    default: 2.1.358
+
+outputs:
+  exit-code:
+    description: Exit code of review.sh. Only 0 is a review; empty means it never finished.
+    value: ${{ steps.review.outputs.exit-code }}
+  review-file:
+    description: The review as JSON. Empty unless the exit code is 0.
+    value: ${{ steps.review.outputs.review-file }}
+  log-file:
+    description: What review.sh wrote to stderr
+    value: ${{ steps.review.outputs.log-file }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+
+    # Without the token: an install script has no business seeing it.
+    - name: Install Claude Code
+      shell: bash
+      env:
+        CLAUDE_VERSION: ${{ inputs.claude-version }}
+      run: |
+        timeout 180 npm install --global --no-audit --no-fund "@anthropic-ai/claude-code@$CLAUDE_VERSION"
+        claude --version
+
+    - name: Review
+      id: review
+      shell: bash
+      # The title and description are untrusted, so they only travel as environment variables.
+      env:
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.oauth-token }}
+        REVIEW_ROOT: ${{ inputs.review-root }}
+        REVIEW_MODEL: ${{ inputs.model }}
+        REVIEW_BASE: ${{ inputs.base }}
+        PR_TITLE: ${{ inputs.pr-title }}
+        PR_BODY: ${{ inputs.pr-body }}
+      run: |
+        review="$RUNNER_TEMP/ai-review.json"
+        log="$RUNNER_TEMP/ai-review.log"
+        # Never piped: a pipe would hide the exit code.
+        code=0
+        "$GITHUB_ACTION_PATH/../../../reviewer/review.sh" --base "$REVIEW_BASE" >"$review" 2>"$log" || code=$?
+        {
+          echo "exit-code=$code"
+          echo "review-file=$review"
+          echo "log-file=$log"
+        } >>"$GITHUB_OUTPUT"
+
+        echo "review.sh finished with exit code $code"
+        # Only the verdict and the scores. The summary is written by the model and stays out of the log.
+        if [ "$code" -eq 0 ]; then
+          jq -r 'del(.summary) | to_entries[] | "\(.key): \(.value)"' "$review"
+        fi
+        # The log can quote the change. GitHub must not run a line of it that looks like a command.
+        stop=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        echo "::stop-commands::$stop"
+        cat "$log"
+        echo
+        echo "::$stop::"
