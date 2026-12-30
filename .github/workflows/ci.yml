@@ -1,8 +1,9 @@
 name: CI
 
 # Gates every pull request to main; branch protection requires these jobs, and deploy.yml
-# no longer runs tests. No paths/paths-ignore filters on purpose: a required check that
-# never reports would block docs-only pull requests forever.
+# no longer runs tests. A new job blocks nothing until the owner adds it to the required checks.
+# No paths/paths-ignore filters on purpose: a required check that never reports would block
+# docs-only pull requests forever.
 on:
   pull_request:
     branches: [main]
@@ -209,3 +210,33 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+
+  # The AI reviewer's scripts, with a fake claude and a fake gh: no model, no plan limit, no comments.
+  reviewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test the reviewer scripts
+        run: |
+          for script in reviewer/*.sh; do bash -n "$script"; done
+          node --test reviewer/review.test.mjs reviewer/publish.test.mjs
+
+  # The AI reviewer skips lock files, so known vulnerabilities in new or updated packages are checked
+  # here. Needs the dependency graph (repository settings, Advanced Security).
+  dependencies:
+    # A manual run has no base to compare with.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          # The default is only runtime, but development packages run in CI and in the deploy build.
+          fail-on-scopes: runtime, development, unknown

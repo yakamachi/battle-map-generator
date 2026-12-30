@@ -40,6 +40,19 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | `REVIEW_TIMEOUT` | `300` | Time limit in seconds |
 | `PR_TITLE`, `PR_BODY` | empty | Description of the change |
 
+## Showing the result on a pull request
+
+`publish.sh` turns the outcome of `review.sh` into one comment, one label and an exit code for the check. It needs `gh` and `jq`; the environment variables are listed at the top of the script.
+
+| `review.sh` | Check | Label | Comment |
+| --- | --- | --- | --- |
+| 0, `pass` | green | `ai-cr:passed` | scores and summary |
+| 0, `fail` | red | `ai-cr:failed` | scores and summary |
+| 3 | green | none | nothing to review |
+| anything else | red | none | no review, and why |
+
+`.github/actions/ai-reviewer` is the action that installs Claude Code and runs `review.sh` in GitHub Actions. No workflow uses it yet.
+
 ## When a change fails
 
 Only for a bug, a security problem or a broken written rule. Style, documentation and small test gaps lower the scores but never fail a change. The full instructions are in `prompt.md`, and the output format is in `schema.json`.
@@ -51,8 +64,11 @@ The diff, the names of skipped files, the title and description, the matching ru
 ## Tests
 
 ```bash
-node --test reviewer/review.test.mjs   # the script, with a fake claude: free
-reviewer/check.sh                      # the real model on both samples: two runs on the plan
+node --test reviewer/review.test.mjs    # review.sh with a fake claude: free
+node --test reviewer/publish.test.mjs   # publish.sh with a fake gh: free
+reviewer/check.sh                       # the real model on both samples: two runs on the plan
 ```
+
+CI runs the first two on every pull request.
 
 `check.sh` expects `samples/flawed.diff` to fail, with the file and a telling detail of all four planted problems in the summary, and `samples/clean.diff` to pass. It cannot judge the reasons, so read the reviews too. Run it after every change to `prompt.md` or `schema.json`.
