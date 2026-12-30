@@ -381,7 +381,7 @@ If step 2 turns the check green, stop: the check must not become required until 
 - [x] 3.2 An unrelated label leaves the check red and starts no new run — b94e6e2
 - [x] 3.3 The fixed change turns the check green, switches the label and keeps one comment — b94e6e2
 - [x] 3.4 Trial pull request closed without merging and its branch deleted — b94e6e2
-- [ ] 3.5 Docs-only closeout pull request shows green, "Nothing to review" and no result label
+- [x] 3.5 Docs-only closeout pull request shows green, "Nothing to review" and no result label — b94e6e2
 
 #### Manual
 

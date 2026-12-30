@@ -6,6 +6,7 @@
 - The unrelated label `question` changed nothing: still red, no new review.
 - The clean sample passed: green check, `ai-cr:passed`, the same comment updated.
 - A push during a review stopped the older review.
+- A pull request with planning documents only ([#34](https://github.com/yakamachi/battle-map-generator/pull/34)) was green with "Nothing was reviewed" and no result label.
 
 **Suggestions from the AI review of pull request 32, not done yet:**
 
