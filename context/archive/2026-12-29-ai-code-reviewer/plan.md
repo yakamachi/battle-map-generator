@@ -254,29 +254,29 @@ For M5L3: `CLAUDE_CODE_OAUTH_TOKEN` with `--restricted` is not tested yet. The c
 
 #### Automated
 
-- [x] 1.1 Script syntax is valid: `bash -n reviewer/review.sh` — d07c1f6
-- [x] 1.2 Schema is valid JSON: `jq -e . reviewer/schema.json` — d07c1f6
-- [x] 1.3 Script tests pass: `node --test reviewer/review.test.mjs` — d07c1f6
-- [x] 1.4 No tooling or course files are staged: `git status --short` shows no `.claude/` or `.10x-cli.json` entries — d07c1f6
+- [x] 1.1 Script syntax is valid: `bash -n reviewer/review.sh` — 070d208
+- [x] 1.2 Schema is valid JSON: `jq -e . reviewer/schema.json` — 070d208
+- [x] 1.3 Script tests pass: `node --test reviewer/review.test.mjs` — 070d208
+- [x] 1.4 No tooling or course files are staged: `git status --short` shows no `.claude/` or `.10x-cli.json` entries — 070d208
 
 #### Manual
 
-- [x] 1.5 The verdict rule in `reviewer/prompt.md` matches what the owner wants to block a merge — d07c1f6
+- [x] 1.5 The verdict rule in `reviewer/prompt.md` matches what the owner wants to block a merge — 070d208
 
 ### Phase 2: Samples and real check
 
 #### Automated
 
-- [x] 2.1 Script syntax is valid: `bash -n reviewer/check.sh` — b3d039f
-- [x] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs` — b3d039f
-- [x] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree — b3d039f
-- [x] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/` — b3d039f
-- [x] 2.5 The real check passes twice in a row: `reviewer/check.sh` — b3d039f
-- [x] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check — b3d039f
+- [x] 2.1 Script syntax is valid: `bash -n reviewer/check.sh` — 070d208
+- [x] 2.2 Script tests still pass: `node --test reviewer/review.test.mjs` — 070d208
+- [x] 2.3 Both samples apply to the pinned commit: `git apply --check` in a temporary worktree — 070d208
+- [x] 2.4 The clean sample's new test passes on the pinned commit: `npm test` in that worktree's `web/` — 070d208
+- [x] 2.5 The real check passes twice in a row: `reviewer/check.sh` — 070d208
+- [x] 2.6 No worktree is left behind: `git worktree list` matches the list from before the check — 070d208
 
 #### Manual
 
-- [x] 2.7 The flawed review explains each of the four problems correctly, not just the file names — b3d039f
-- [x] 2.8 The clean review's comments are fair and useful — b3d039f
-- [x] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main` — b3d039f
-- [x] 2.10 Claude's usage page shows no extra charges after the runs — b3d039f
+- [x] 2.7 The flawed review explains each of the four problems correctly, not just the file names — 070d208
+- [x] 2.8 The clean review's comments are fair and useful — 070d208
+- [x] 2.9 A real run on this branch works: `reviewer/review.sh --base origin/main` — 070d208
+- [x] 2.10 Claude's usage page shows no extra charges after the runs — 070d208

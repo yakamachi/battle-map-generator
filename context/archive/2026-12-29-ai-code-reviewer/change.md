@@ -1,10 +1,10 @@
 ---
 change_id: ai-code-reviewer
 title: Ai code reviewer
-status: impl_reviewed
+status: archived
 created: 2026-12-29
-updated: 2026-12-29
-archived_at: null
+updated: 2026-12-30
+archived_at: 2026-12-30T13:15:33Z
 ---
 
 ## Notes
