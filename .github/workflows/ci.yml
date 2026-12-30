@@ -224,8 +224,9 @@ jobs:
 
       - name: Test the reviewer scripts
         run: |
-          for script in reviewer/*.sh; do bash -n "$script"; done
-          node --test reviewer/review.test.mjs reviewer/publish.test.mjs reviewer/workflows.test.mjs
+          for script in reviewer/*.sh reviewer/eval/*.sh; do bash -n "$script"; done
+          node --test reviewer/review.test.mjs reviewer/publish.test.mjs reviewer/workflows.test.mjs \
+            reviewer/eval/eval.test.mjs
 
   # The AI reviewer skips lock files, so known vulnerabilities in new or updated packages are checked
   # here. Needs the dependency graph (repository settings, Advanced Security).

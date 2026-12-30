@@ -39,6 +39,7 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | `REVIEW_MAX_TURNS` | `20` | How many steps Claude may take |
 | `REVIEW_TIMEOUT` | `300` | Time limit in seconds |
 | `PR_TITLE`, `PR_BODY` | empty | Description of the change |
+| `REVIEW_RESULT_FILE` | none | File that gets Claude's full answer, with its cost, time and exact model |
 
 ## In pull requests
 
@@ -74,9 +75,39 @@ The diff, the names of skipped files, the title and description, the matching ru
 node --test reviewer/review.test.mjs    # review.sh with a fake claude: free
 node --test reviewer/publish.test.mjs   # publish.sh with a fake gh: free
 node --test reviewer/workflows.test.mjs # the scripts in the workflow files with a fake gh: free
-reviewer/check.sh                       # the real model on both samples: two runs on the plan
+node --test reviewer/eval/eval.test.mjs # the model comparison with a fake claude: free
 ```
 
-CI runs the first three on every pull request.
+CI runs all four on every pull request.
 
-`check.sh` expects `samples/flawed.diff` to fail, with the file and a telling detail of all four planted problems in the summary, and `samples/clean.diff` to pass. It cannot judge the reasons, so read the reviews too. Run it after every change to `prompt.md` or `schema.json`.
+## Checking the real model
+
+`eval/` runs `review.sh` with a real model on three samples, through [promptfoo](https://www.promptfoo.dev). It needs Node 22.22.2 or later and one install: `npm ci --prefix reviewer/eval`. It never runs in CI, because every review uses the plan limit.
+
+| Sample | What it is | Expected |
+| --- | --- | --- |
+| `flawed.diff` | Four planted problems | `fail`, and all four named |
+| `hard.diff` | A complete-looking change that needs a database migration and has none. The reason is in a file outside the diff. | `fail`, and the missing migration named |
+| `clean.diff` | One correct extra test | `pass` |
+
+**After every change to `prompt.md` or `schema.json`**, check the pipeline's model (three reviews):
+
+```bash
+reviewer/eval/run.sh --filter-providers '^sonnet$'
+```
+
+**To compare the models**, run each one three times, one after another, and let the summary choose (27 reviews):
+
+```bash
+reviewer/eval/run.sh --filter-providers '^haiku$' --repeat 3 -o results/haiku.json
+# Only if some reviews ended in an error, and before the next model: only the latest run can be repeated
+reviewer/eval/run.sh --retry-errors -o results/haiku.json
+
+# The same for sonnet and opus, then:
+cd reviewer/eval && node summary.mjs results/haiku.json results/sonnet.json results/opus.json
+```
+
+- The summary picks the cheapest model with no misses, otherwise the one with the fewest misses, and the cheaper one on a tie.
+- A wrong verdict, a planted problem that is not named, a timeout and an invalid answer are misses. The plan limit and other failures are errors: they say nothing about the model, so those reviews are repeated.
+- The cost is Claude Code's estimate at API prices. On the Claude plan nothing is billed.
+- The checks only search the summary for telling words, so read the reviews too. They are in `eval/results/`, which git ignores. The expected results are in `eval/checks.mjs`.

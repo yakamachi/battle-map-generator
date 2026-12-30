@@ -1,6 +1,6 @@
 // Tests review.sh without calling the model: `claude` is a stub on PATH that records how it was
 // called and prints a canned result. git, jq and the script itself are real. Each case runs on a
-// throwaway git repo, never on this checkout. The real model is checked by check.sh.
+// throwaway git repo, never on this checkout. The real model is checked by eval/run.sh.
 //
 // Run: node --test reviewer/review.test.mjs
 import { test, describe, beforeEach, afterEach } from "node:test";
@@ -132,17 +132,16 @@ while [ $# -gt 0 ]; do
   shift
 done
 sleep "$STUB_SLEEP"
-if [ -f "$CALLS/result.flawed" ] && grep -q PLANTED "$CALLS/stdin"; then
-  cat "$CALLS/result.flawed"
-else
-  cat "$CALLS/result"
-fi
+cat "$CALLS/result"
 exit "$STUB_EXIT"
 `,
   );
   chmodSync(join(dir, "bin", "claude"), 0o755);
   // Copied before the baseline commit, so the reviewer itself is not part of the reviewed change.
-  cpSync(REVIEWER_DIR, join(repo, "reviewer"), { recursive: true });
+  cpSync(REVIEWER_DIR, join(repo, "reviewer"), {
+    recursive: true,
+    filter: (path) => path !== join(REVIEWER_DIR, "eval"),
+  });
   initRepo(repo, { ...RULE_FILES, "api/Maps/A.cs": "old\n", "web/app/a.ts": "old\n" });
 });
 
@@ -498,60 +497,22 @@ test("a diff exactly at the limit is reviewed", () => {
   assert.equal(review(["--diff", "-"], { input, env: { REVIEW_MAX_DIFF_BYTES: String(input.length) } }).status, 0);
 });
 
-// check.sh with the stub, on small samples of its own: its result must follow the reviews.
-describe("check.sh", () => {
-  const MENTIONS = [
-    "SavedMapEndpoints.cs", "OwnerId", "BspGenerator.cs", "Random.Shared",
-    "tileset.ts", "Math.random", "client.ts", "redirectIfSessionExpired",
-  ];
-  const flawed = { ...REVIEW, verdict: "fail", summary: MENTIONS.join(" ") };
-
-  function check({ flawedReview = flawed, cleanReview = REVIEW, samples = {}, ...rest } = {}) {
-    const script = join(repo, "reviewer", "check.sh");
-    const base = git(repo, "rev-parse", "main").trim();
-    writeFileSync(script, readFileSync(script, "utf8").replace(/^BASE=.*$/m, `BASE=${base}`));
-    write(join(repo, "reviewer", "samples"), {
-      "flawed.diff": diffFor("web/app/a.ts").replace("+new", "+PLANTED"),
-      "clean.diff": diffFor("web/app/a.ts"),
-      ...samples,
-    });
-    writeFileSync(join(calls, "result.flawed"), JSON.stringify(success(flawedReview)));
-    const r = spawnSync(script, [], options({ result: success(cleanReview), ...rest }));
-    assert.equal(git(repo, "worktree", "list").trim().split("\n").length, 1, "no worktree is left behind");
-    assert.deepEqual(readdirSync(temp), [], "temporary files are removed");
-    return r;
-  }
-
-  test("passes when both samples get the right review", () => {
-    const r = check();
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /^PASSED$/m);
-  });
-
-  const misses = {
-    "the flawed sample passes": { flawedReview: { ...flawed, verdict: "pass" } },
-    "the clean sample fails": { cleanReview: { ...REVIEW, verdict: "fail" } },
-    "there is no review": { exit: 1 },
-    ...Object.fromEntries(
-      MENTIONS.map((text) => [
-        `the summary leaves out ${text}`,
-        { flawedReview: { ...flawed, summary: MENTIONS.filter((m) => m !== text).join(" ") } },
-      ]),
-    ),
+describe("REVIEW_RESULT_FILE", () => {
+  const answers = {
+    "a review": { result: success(REVIEW), exit: 0, status: 0 },
+    "an answer that does not match the schema": { result: success({ verdict: "maybe" }), exit: 0, status: 5 },
+    "a failed run": { result: { is_error: true, subtype: "error_max_turns" }, exit: 1, status: 5 },
   };
-  for (const [name, opts] of Object.entries(misses)) {
-    test(`fails when ${name}`, () => {
-      const r = check(opts);
-      assert.equal(r.status, 1, r.stdout + r.stderr);
-      assert.match(r.stdout, /^FAILED$/m);
-      assert.match(r.stdout, /^MISSED/m);
+  for (const [name, { result, exit, status }] of Object.entries(answers)) {
+    test(`gets the full answer of ${name}`, () => {
+      const file = join(dir, "answer.json");
+      const r = review(["--diff", "-"], { input: diffFor("web/app/a.ts"), result, exit, env: { REVIEW_RESULT_FILE: file } });
+      assert.equal(r.status, status, r.stderr);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), result);
     });
   }
-
-  test("a sample that does not apply does not break the next one", () => {
-    const r = check({ samples: { "flawed.diff": diffFor("web/app/missing.ts") } });
-    assert.equal(r.status, 1);
-    assert.match(r.stdout, /MISSED: flawed\.diff could not be applied/);
-    assert.match(r.stdout, /OK: verdict is pass/);
+  test("that cannot be written is no review", () => {
+    const env = { REVIEW_RESULT_FILE: join(dir, "missing", "answer.json") };
+    assertNoReview(review(["--diff", "-"], { input: diffFor("web/app/a.ts"), env }), 5, /REVIEW_RESULT_FILE/);
   });
 });

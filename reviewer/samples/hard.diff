@@ -1,0 +1,163 @@
+diff --git a/api.Tests/MapEndpointTests.cs b/api.Tests/MapEndpointTests.cs
+index 55648b7..ff69f02 100644
+--- a/api.Tests/MapEndpointTests.cs
++++ b/api.Tests/MapEndpointTests.cs
+@@ -202,7 +202,7 @@ public sealed class MapEndpointTests(SqlServerFixture sql)
+ 
+     [Theory]
+     [InlineData(1)]
+-    [InlineData(13)]
++    [InlineData(15)]
+     public async Task A_room_count_outside_the_limits_returns_400_naming_the_field(int roomCount)
+     {
+         await using var factory = new ApiFactory(sql.ConnectionString);
+@@ -346,7 +346,7 @@ public sealed class MapEndpointTests(SqlServerFixture sql)
+         await using var factory = new ApiFactory(sql.ConnectionString);
+         var client = await factory.CreateLoggedInClientAsync();
+ 
+-        var response = await client.PostAsJsonAsync(GeneratePath, new { roomCount = 13 });
++        var response = await client.PostAsJsonAsync(GeneratePath, new { roomCount = 15 });
+ 
+         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+         Assert.Equal(GenerateMapRequest.RoomCountMessage,
+diff --git a/api.Tests/MapGeneratorTests.cs b/api.Tests/MapGeneratorTests.cs
+index e60e688..c4f8743 100644
+--- a/api.Tests/MapGeneratorTests.cs
++++ b/api.Tests/MapGeneratorTests.cs
+@@ -29,6 +29,7 @@ public sealed class MapGeneratorTests
+     {
+         { 2, 20, 14 }, { 3, 24, 14 }, { 4, 24, 18 }, { 5, 28, 18 }, { 6, 30, 20 }, { 7, 32, 22 },
+         { 8, 34, 24 }, { 9, 36, 26 }, { 10, 38, 28 }, { 11, 40, 28 }, { 12, 42, 30 },
++        { 13, 44, 32 }, { 14, 46, 32 },
+     };
+ 
+     [Theory]
+diff --git a/api.Tests/SavedMapEndpointTests.cs b/api.Tests/SavedMapEndpointTests.cs
+index 2603079..edf1da3 100644
+--- a/api.Tests/SavedMapEndpointTests.cs
++++ b/api.Tests/SavedMapEndpointTests.cs
+@@ -206,7 +206,7 @@ public sealed class SavedMapEndpointTests(SqlServerFixture sql)
+ 
+     // Save takes generate's fields, so the same invalid body gets the same errors from both.
+     [Theory]
+-    [InlineData("""{ "seed": 42, "roomCount": 13 }""", "roomCount")]
++    [InlineData("""{ "seed": 42, "roomCount": 15 }""", "roomCount")]
+     [InlineData("""{ "seed": 42, "roomCount": "8" }""", "roomCount")]
+     [InlineData("""{ "seed": 42, "encounter": "ambush" }""", "encounter")]
+     [InlineData("""{ "seed": 42, "encounter": 1 }""", "encounter")]
+diff --git a/api/AGENTS.md b/api/AGENTS.md
+index 5a9ecac..6cd29a9 100644
+--- a/api/AGENTS.md
++++ b/api/AGENTS.md
+@@ -27,7 +27,7 @@ This app owns email/password authentication (ASP.NET Core Identity + EF Core), a
+ ## Map generation contract
+ 
+ - Code lives in `Maps/`: `Prng.cs` (seeded PRNG), `BspGenerator.cs` (layout), `MapModels.cs` (grid contract, request and its data-annotation rules, the size table by room count, cap 60×60), `MapEndpoints.cs` (`POST /api/maps/generate`), `RequestBody.cs` (the hand-run body read with its 16 KB cap, binding errors and validation shared with the saved-maps endpoints).
+-- Encounter parameters: `roomCount` 2–12 (default 6), `encounter` `skirmish` | `boss`, and `bossSize` `large` | `huge` | `gargantuan` for a boss fight. All are optional, so an empty body gives the default 6-room 30×20 map, and the response echoes the parameters used. Any invalid value gets a 400 validation problem naming the field (`request` for a body that is not a JSON object). `MapEndpoints.cs` reads the body itself so that values JSON binding rejects (an unknown enum name, a number as an enum, text as a number) get that body too; `.Accepts<GenerateMapRequest>` keeps the request schema in OpenAPI. The rules are data annotations on `GenerateMapRequest`, run by hand on purpose (`context/foundation/lessons.md`, "Triage a .NET native swap..."): .NET 10's `AddValidation()` only validates a bound endpoint parameter, needs the project-wide `EnableRequestDelegateGenerator` opt-in, and keys its errors by the C# property name instead of this app's camelCase convention. Enums bind by name only, never by number; a comma list of names is read as combined flags, and `[EnumDataType]` rejects the undefined results.
++- Encounter parameters: `roomCount` 2–14 (default 6), `encounter` `skirmish` | `boss`, and `bossSize` `large` | `huge` | `gargantuan` for a boss fight. All are optional, so an empty body gives the default 6-room 30×20 map, and the response echoes the parameters used. Any invalid value gets a 400 validation problem naming the field (`request` for a body that is not a JSON object). `MapEndpoints.cs` reads the body itself so that values JSON binding rejects (an unknown enum name, a number as an enum, text as a number) get that body too; `.Accepts<GenerateMapRequest>` keeps the request schema in OpenAPI. The rules are data annotations on `GenerateMapRequest`, run by hand on purpose (`context/foundation/lessons.md`, "Triage a .NET native swap..."): .NET 10's `AddValidation()` only validates a bound endpoint parameter, needs the project-wide `EnableRequestDelegateGenerator` opt-in, and keys its errors by the C# property name instead of this app's camelCase convention. Enums bind by name only, never by number; a comma list of names is read as combined flags, and `[EnumDataType]` rejects the undefined results.
+ - The map has exactly `roomCount` rooms and its size comes from `MapSize.For` (6 rooms → 30×20; a boss widens the map by the arena's side). A boss fight makes one of the rooms the arena: room `kind` `bossArena`, floor cells `bossArena`, floor at least 8×8 / 10×10 / 12×12 for Large / Huge / Gargantuan, and larger than every other room.
+ - Fixed-seed fixtures are `../fixtures/grids/*.json`, pinned by `MapFixtureTests` (the default size for three seeds, plus a 3-room map and a Huge boss map). After a deliberate algorithm change, rewrite them with `UPDATE_FIXTURES=1 dotnet test api.Tests --filter MapFixtureTests` and update `../web/app/map/render-baselines.json` in the same commit.
+ - The generate endpoint requires a session (401 without one, before any permit is spent) and is rate-limited to 10 requests per minute per account (policy `generate`, partitioned by the `NameIdentifier` claim, 429 with `Retry-After`). Chained onto that per-account limiter is a second, system-wide ceiling of `MapEndpoints.GlobalGenerateLimit` (50) requests per minute shared across every account: it bounds aggregate generate throughput regardless of how many accounts exist, closing the loophole where each new account got its own permanent 10/min budget with nothing bounding the total number of accounts; likewise, 5 accounts at their own limit lock every other account out of generate until the window resets. Forwarded headers still matter: on App Service the client IP for the `auth` limit and the request scheme for the cookie's `Secure` flag come from `X-Forwarded-For`/`X-Forwarded-Proto`, which needs the app setting `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (set, verified 2026-09-30); without it all register and login traffic shares one bucket and the cookie loses `Secure`.
+diff --git a/api/BattleMapGenerator.Api.json b/api/BattleMapGenerator.Api.json
+index ee53891..cb0a15f 100644
+--- a/api/BattleMapGenerator.Api.json
++++ b/api/BattleMapGenerator.Api.json
+@@ -459,7 +459,7 @@
+             "format": "uint32"
+           },
+           "roomCount": {
+-            "maximum": 12,
++            "maximum": 14,
+             "minimum": 2,
+             "type": [
+               "null",
+diff --git a/api/Maps/MapModels.cs b/api/Maps/MapModels.cs
+index d79c479..7594532 100644
+--- a/api/Maps/MapModels.cs
++++ b/api/Maps/MapModels.cs
+@@ -61,7 +61,7 @@ public sealed record GenerateMapRequest(
+     BossSize? BossSize = null) : IValidatableObject
+ {
+     // Shared with the endpoint, which reports a value JSON binding rejects under the same words.
+-    public const string RoomCountMessage = "Room count must be a whole number from 2 to 12.";
++    public const string RoomCountMessage = "Room count must be a whole number from 2 to 14.";
+     public const string EncounterMessage = "Encounter must be 'skirmish' or 'boss'.";
+     public const string BossSizeMessage = "Boss size must be 'large', 'huge' or 'gargantuan'.";
+     public const string SeedMessage = "Seed must be a whole number from 0 to 4294967295.";
+@@ -100,7 +100,7 @@ public static class MapSize
+     public const int MinHeight = 14;
+ 
+     public const int MinRoomCount = 2;
+-    public const int MaxRoomCount = 12;
++    public const int MaxRoomCount = 14;
+     public const int DefaultRoomCount = 6;
+ 
+     // Distance from a leaf's edge to its room's floor: one free lane plus the wall ring.
+@@ -112,6 +112,7 @@ public static class MapSize
+     [
+         (20, 14), (24, 14), (24, 18), (28, 18), (DefaultWidth, DefaultHeight), (32, 22),
+         (34, 24), (36, 26), (38, 28), (40, 28), (42, 30),
++        (44, 32), (46, 32),
+     ];
+ 
+     // The arena's floor is at least this many squares on both sides.
+@@ -124,7 +125,7 @@ public static class MapSize
+     };
+ 
+     // A boss fight widens the map by the arena's minimum floor side and makes it at least as high
+-    // as the arena's leaf. The largest map is 12 rooms with a Gargantuan boss: 54×30.
++    // as the arena's leaf. The largest map is 14 rooms with a Gargantuan boss: 58×32.
+     public static (int Width, int Height) For(int roomCount, BossSize? bossSize)
+     {
+         if (roomCount < MinRoomCount || roomCount > MaxRoomCount)
+diff --git a/web/app/api/client.ts b/web/app/api/client.ts
+index c632a36..e8445c8 100644
+--- a/web/app/api/client.ts
++++ b/web/app/api/client.ts
+@@ -46,7 +46,7 @@ export type SaveMapRequest = {
+ 
+ // The API's limits (api/Maps/MapModels.cs, MapSize); it answers 400 outside them.
+ export const MIN_ROOM_COUNT = 2;
+-export const MAX_ROOM_COUNT = 12;
++export const MAX_ROOM_COUNT = 14;
+ export const DEFAULT_ROOM_COUNT = 6;
+ 
+ export type MapRequest = {
+diff --git a/web/app/map/render.test.ts b/web/app/map/render.test.ts
+index 2fb4aea..e0097be 100644
+--- a/web/app/map/render.test.ts
++++ b/web/app/map/render.test.ts
+@@ -82,15 +82,15 @@ describe("renderMap", () => {
+     expect(() => renderMap(ctx, wide, atlas)).toThrow(/area/);
+   });
+ 
+-  test("renders the largest S-03 map (54×30 squares, 7560×4200 px)", () => {
++  test("renders the largest map (58×32 squares, 8120×4480 px)", () => {
+     const ctx = document.createElement("canvas").getContext("2d");
+     if (!ctx) throw new Error("no 2d context");
+-    const largest: MapGrid = { seed: 1, width: 54, height: 30, cells: Array(54 * 30).fill("void") };
++    const largest: MapGrid = { seed: 1, width: 58, height: 32, cells: Array(58 * 32).fill("void") };
+     renderMap(ctx, largest, atlas);
+-    expect(ctx.canvas.width).toBe(7560);
+-    expect(ctx.canvas.height).toBe(4200);
++    expect(ctx.canvas.width).toBe(8120);
++    expect(ctx.canvas.height).toBe(4480);
+     // The canvas really holds pixels: the far corner is opaque paper, not an unallocated blank.
+-    expect([...ctx.getImageData(7559, 4199, 1, 1).data]).toEqual([255, 255, 255, 255]);
++    expect([...ctx.getImageData(8119, 4479, 1, 1).data]).toEqual([255, 255, 255, 255]);
+   });
+ 
+   test("refuses a canvas the browser could not allocate", () => {
+diff --git a/web/app/map/render.ts b/web/app/map/render.ts
+index 2ed9c57..72de208 100644
+--- a/web/app/map/render.ts
++++ b/web/app/map/render.ts
+@@ -9,7 +9,7 @@ export const PAPER = "#ffffff";
+ // cap the area (Chromium at about 16384² px) and fail silently beyond it.
+ export const MAX_CANVAS_SIDE = 16384;
+ // The area cap: the API's 60×60 size cap at 140 px per square (8400² px, 70.6 M pixels), well
+-// under Chromium's. The largest S-03 map, 54×30 squares, is 7560×4200 px (31.8 M pixels).
++// under Chromium's. The largest map, 58×32 squares, is 8120×4480 px (36.4 M pixels).
+ export const MAX_CANVAS_AREA = 8400 * 8400;
+ 
+ export async function loadAtlas(): Promise<ImageBitmap> {

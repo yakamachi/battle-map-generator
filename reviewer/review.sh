@@ -11,7 +11,8 @@
 # REVIEW_ROOT, which can be another checkout, so a change cannot rewrite its own reviewer.
 #
 # Settings (environment): REVIEW_ROOT, REVIEW_MODEL, REVIEW_MAX_DIFF_BYTES, REVIEW_MAX_TURNS,
-# REVIEW_TIMEOUT (seconds), and PR_TITLE and PR_BODY to describe the change.
+# REVIEW_TIMEOUT (seconds), PR_TITLE and PR_BODY to describe the change, and REVIEW_RESULT_FILE, a file
+# that gets Claude's full answer with its cost, time and exact model, even if it is no valid review.
 #
 # Exit codes: 0 reviewed (the verdict may still be "fail"), 2 wrong usage or setup, 3 nothing to
 # review, 4 diff too large, 5 the review failed. Any other code means it was interrupted. Only 0 is a
@@ -154,6 +155,10 @@ trap 'stop 143' TERM
 wait "$CLAUDE"
 RC=$?
 trap - HUP INT TERM
+
+if [ -n "${REVIEW_RESULT_FILE:-}" ]; then
+  cat "$TMP/result" >"$REVIEW_RESULT_FILE" || die 5 "no review: could not write REVIEW_RESULT_FILE: $REVIEW_RESULT_FILE"
+fi
 
 # 137: it ignored the request to stop and was killed, or something else killed it.
 case "$RC" in 124 | 137) die 5 "no review: stopped at the time limit of $TIME_LIMIT seconds, or killed." ;; esac
