@@ -30,7 +30,7 @@ inputs:
   model:
     description: Claude model
     required: false
-    default: sonnet
+    default: haiku
   claude-version:
     description: Claude Code version. review.sh needs 2.1.248 or later.
     required: false

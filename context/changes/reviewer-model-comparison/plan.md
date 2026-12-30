@@ -241,11 +241,11 @@ None. To go back to another model, change the two defaults, or set `REVIEW_MODEL
 
 #### Automated
 
-- [ ] 2.1 `summary.mjs` finds exactly three graded reviews per model and sample, and names one model
-- [ ] 2.2 The default model is the same in `review.sh`, `action.yml` and `RESULTS.md`
-- [ ] 2.3 All reviewer tests pass
+- [x] 2.1 `summary.mjs` finds exactly three graded reviews per model and sample, and names one model
+- [x] 2.2 The default model is the same in `review.sh`, `action.yml` and `RESULTS.md`
+- [x] 2.3 All reviewer tests pass
 
 #### Manual
 
-- [ ] 2.4 Every miss was read and is a real miss
-- [ ] 2.5 The owner agrees with the chosen model
+- [x] 2.4 Every miss was read and is a real miss
+- [x] 2.5 The owner agrees with the chosen model

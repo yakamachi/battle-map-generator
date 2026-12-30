@@ -317,7 +317,7 @@ describe("isolation", () => {
     const value = (flag) => args[args.indexOf(flag) + 1];
     assert.equal(value("--tools"), "Read,Grep,Glob");
     assert.equal(value("--permission-prompts"), "none");
-    assert.equal(value("--model"), "sonnet");
+    assert.equal(value("--model"), "haiku");
     assert.equal(value("--max-turns"), "20");
     assert.equal(value("--output-format"), "json");
     assert.deepEqual(JSON.parse(value("--json-schema")), JSON.parse(readFileSync(join(REVIEWER_DIR, "schema.json"), "utf8")));

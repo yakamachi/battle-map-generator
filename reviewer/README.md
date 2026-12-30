@@ -34,7 +34,7 @@ Only exit code 0 is a review. Never treat another code as a pass, and do not pip
 | Setting (environment) | Default | Meaning |
 | --- | --- | --- |
 | `REVIEW_ROOT` | this repo | The checkout to review. The script, prompt and rules always come from the reviewer's own checkout. |
-| `REVIEW_MODEL` | `sonnet` | Claude model |
+| `REVIEW_MODEL` | `haiku` | Claude model, chosen in [`eval/RESULTS.md`](eval/RESULTS.md). The pipeline has the same default in `.github/actions/ai-reviewer/action.yml`. |
 | `REVIEW_MAX_DIFF_BYTES` | `150000` | Size limit for the diff |
 | `REVIEW_MAX_TURNS` | `20` | How many steps Claude may take |
 | `REVIEW_TIMEOUT` | `300` | Time limit in seconds |
@@ -93,7 +93,7 @@ CI runs all four on every pull request.
 **After every change to `prompt.md` or `schema.json`**, check the pipeline's model (three reviews):
 
 ```bash
-reviewer/eval/run.sh --filter-providers '^sonnet$'
+reviewer/eval/run.sh --filter-providers '^haiku$'
 ```
 
 **To compare the models**, run each one three times, one after another, and let the summary choose (27 reviews):

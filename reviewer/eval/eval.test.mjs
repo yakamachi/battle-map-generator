@@ -87,6 +87,13 @@ test("every sample has a diff, and the promptfoo config uses every sample and mo
   assert.match(config, /value: file:\/\/checks\.mjs/);
 });
 
+test("the script and the pipeline use the model that the comparison chose", () => {
+  const read = (...path) => readFileSync(join(REVIEWER_DIR, ...path), "utf8");
+  const chosen = read("eval", "RESULTS.md").match(/^Chosen model: `(\w+)`$/m)[1];
+  assert.equal(read("review.sh").match(/^MODEL=\$\{REVIEW_MODEL:-(\w+)\}$/m)[1], chosen);
+  assert.equal(read("..", ".github", "actions", "ai-reviewer", "action.yml").match(/^ {2}model:\n(?: {4}.*\n)*? {4}default: (\w+)$/m)[1], chosen);
+});
+
 describe("provider", () => {
   const GIT_ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   const saved = { ...process.env };
