@@ -60,6 +60,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -n "$STUB_FAIL" ] && [[ "$method $path" =~ $STUB_FAIL ]]; then echo "gh: refused (HTTP 403)" >&2; exit 1; fi
+if [ -n "$STUB_GONE" ] && [ "$method" = DELETE ]; then echo "[]" >"$CALLS/labels.json"; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
 case "$method $path" in
   "GET "*/labels) jq -r "$filter" "$CALLS/labels.json" ;;
   "GET "*/comments) jq -r "$filter" "$CALLS/comments.json" ;;
@@ -167,9 +168,13 @@ describe("outcomes", () => {
     empty: "",
     "not JSON": "{",
     "two reviews": JSON.stringify(REVIEW) + JSON.stringify(REVIEW),
+    "a review and half of another": JSON.stringify(REVIEW) + JSON.stringify({ verdict: "fail" }),
+    ...Object.fromEntries([0, 11, 7.5, "8"].map((score) => [`scored ${JSON.stringify(score)}`, { ...REVIEW, idiomaticity: score }])),
     "an unknown verdict": { ...REVIEW, verdict: "PASS" },
     "no verdict": { ...REVIEW, verdict: undefined },
-    "a missing score": { ...REVIEW, securitySafety: undefined },
+    ...Object.fromEntries(
+      Object.keys(REVIEW).filter((key) => typeof REVIEW[key] === "number").map((key) => [`missing ${key}`, { ...REVIEW, [key]: undefined }]),
+    ),
     "an empty summary": { ...REVIEW, summary: " \n" },
   };
   for (const [name, review] of Object.entries(broken)) {
@@ -187,7 +192,9 @@ describe("the comment", () => {
   });
 
   test("is updated when there is one", () => {
-    publish(0, { review: REVIEW, comments: [comment(1, "dev", "hi"), comment(2, BOT, `${MARKER}\nold`), comment(3, BOT, `${MARKER}\nold`)] });
+    const r = publish(0, { review: REVIEW, comments: [comment(1, "dev", "hi"), comment(2, BOT, `${MARKER}\nold`), comment(3, BOT, `${MARKER}\nold`)] });
+    assert.equal(r.stdout, "AI review: passed\n", "GitHub's answer stays out of the job log");
+    assert.equal(r.stderr, "");
     assert.ok(changes()[0].startsWith("PATCH repos/owner/repo/issues/comments/2 "));
     assert.equal(changes().filter((c) => c.includes("body=@")).length, 1);
   });
@@ -195,6 +202,13 @@ describe("the comment", () => {
   test("is not somebody else's, even with our marker, nor another one from the same bot", () => {
     publish(0, { review: REVIEW, comments: [comment(1, "dev", `${MARKER}\nfake`), comment(2, BOT, `Coverage ${MARKER}`)] });
     assert.ok(changes()[0].startsWith(`POST ${ISSUE}/comments `));
+  });
+
+  test("and the labels are looked up on all pages", () => {
+    publish(0, { review: REVIEW });
+    const reads = log().filter((a) => !a.includes("-X"));
+    assert.equal(reads.length, 2);
+    for (const read of reads) assert.ok(read.includes("--paginate"), read.join(" "));
   });
 
   test("comes before the label", () => {
@@ -239,7 +253,7 @@ describe("untrusted text", () => {
   });
 
   // One, two, three and four bytes per character, and @, which grows when it is defused.
-  for (const char of ["a", "ż", "→", "🎲", "@"]) {
+  for (const char of ["a", "·", "→", "🎲", "@"]) {
     test(`a long summary of "${char}" is cut between characters`, () => {
       const r = publish(0, { review: { ...REVIEW, summary: char.repeat(70_000) } });
       assert.equal(r.status, 0, r.stderr);
@@ -268,6 +282,12 @@ describe("start", () => {
   }
 });
 
+test("a label that somebody else removes at the same moment is no failure", () => {
+  const r = publish(0, { review: REVIEW, labels: [PASSED, FAILED], env: { STUB_GONE: "1" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(added(), [PASSED]);
+});
+
 describe("failures are never green", () => {
   const calls = {
     "GET .*/comments": /could not read the comments/,
@@ -287,8 +307,23 @@ describe("failures are never green", () => {
     });
   }
 
-  test("a comment that could not be posted leaves no result label", () => {
-    publish(0, { review: REVIEW, fail: "POST .*/comments" });
+  for (const fail of ["GET .*/labels", "DELETE .*/labels"]) {
+    test(`start exits 2 on a refused ${fail}`, () => {
+      const r = run(["start"], { labels: [PASSED], fail });
+      assert.equal(r.status, 2, r.stderr);
+      assert.match(r.stderr, /could not (read|remove) the label/);
+    });
+  }
+
+  test("a job summary that cannot be written exits 2", () => {
+    const r = publish(0, { review: REVIEW, env: { GITHUB_STEP_SUMMARY: join(dir, "none", "summary.md") } });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /could not write the job summary/);
+  });
+
+  test("a comment that could not be posted leaves no result label, not even an old one", () => {
+    publish(0, { review: FAILING, labels: [PASSED], fail: "POST .*/comments" });
+    assert.deepEqual(removed(), [PASSED]);
     assert.deepEqual(added(), []);
   });
 

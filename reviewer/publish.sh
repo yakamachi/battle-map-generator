@@ -54,7 +54,10 @@ remove_labels() {
   labels=$(gh api --paginate "$ISSUE/labels" --jq '.[].name') || die "could not read the labels."
   for label in "$PASSED" "$FAILED"; do
     if grep -qxF -- "$label" <<<"$labels"; then
-      gh api -X DELETE "$ISSUE/labels/${label/:/%3A}" >/dev/null || die "could not remove the label $label."
+      gh api -X DELETE "$ISSUE/labels/${label/:/%3A}" >/dev/null && continue
+      # Somebody else may have removed it in the meantime.
+      labels=$(gh api --paginate "$ISSUE/labels" --jq '.[].name') || die "could not read the labels."
+      ! grep -qxF -- "$label" <<<"$labels" || die "could not remove the label $label."
     fi
   done
 }
@@ -73,11 +76,12 @@ trap 'rm -rf "$TMP"' EXIT
 VERDICT=
 if [ "$CODE" = 0 ]; then
   # review.sh has checked this already. Checked again, because a pass must never come from a broken file.
-  VERDICT=$(jq -er '
-    select(type == "object")
+  VERDICT=$(jq -ers '
+    select(length == 1) | .[0]
+    | select(type == "object")
     | select(
         ([.implementationCorrectness, .idiomaticity, .complexity, .testRiskCoverage, .documentation, .securitySafety]
-          | all(type == "number"))
+          | all(type == "number" and . == floor and . >= 1 and . <= 10))
         and (.summary | type == "string" and test("[^[:space:]]"))
         and (.verdict == "pass" or .verdict == "fail")
       )
@@ -123,16 +127,21 @@ esac
 } >"$TMP/text" || die "could not write the comment."
 
 # A zero-width space after each @, so that a review never notifies anybody.
-jq -Rrsj --argjson max "$MAX_BYTES" '
-  split("@") | join("@\u200b")
+# --rawfile and not -R: with -R, jq 1.7 (Ubuntu 24.04) damages multi-byte characters in long lines.
+jq -nrj --rawfile text "$TMP/text" --argjson max "$MAX_BYTES" '
+  $text | split("@") | join("@\u200b")
   | if utf8bytelength <= $max then .
     else until(utf8bytelength <= $max; .[:length - ([(utf8bytelength - $max) / 4 | floor, 1] | max)])
       + "\n\n… The review was too long and is cut here."
-    end' "$TMP/text" >"$TMP/comment" || die "could not write the comment."
+    end' >"$TMP/comment" || die "could not write the comment."
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   cat "$TMP/comment" >>"$GITHUB_STEP_SUMMARY" || die "could not write the job summary."
 fi
+
+# Old labels go first and the new one comes last, so a label never contradicts the comment, even if GitHub
+# refuses a call in between.
+remove_labels
 
 # The author check keeps us from editing somebody else's comment that starts with the same marker.
 IDS=$(gh api --paginate "$ISSUE/comments" \
@@ -145,8 +154,6 @@ else
   gh api -X POST "$ISSUE/comments" -F "body=@$TMP/comment" >/dev/null || die "could not post the comment."
 fi
 
-# The label comes last, so there is never a result label without the comment that explains it.
-remove_labels
 if [ -n "$LABEL" ]; then
   gh api -X POST "$ISSUE/labels" -f "labels[]=$LABEL" >/dev/null || die "could not add the label $LABEL."
 fi

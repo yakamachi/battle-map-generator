@@ -112,7 +112,7 @@ Everything the workflow needs, tested and merged to `main`. Nothing reviews pull
 
 **Contract**:
 
-- Inputs: `oauth-token`, `review-root`, `base`, `pr-title`, `pr-body`, `model` (default `sonnet`), `claude-version` (default `2.1.358`).
+- Inputs: `oauth-token`, `review-root`, `head-sha` (added in the Phase 1 review: the action stops unless `review-root` is at that commit), `base`, `pr-title`, `pr-body`, `model` (default `sonnet`), `claude-version` (default `2.1.358`).
 - Outputs: `exit-code`, `review-file`, `log-file`. The files are in `RUNNER_TEMP`.
 - The action succeeds whatever `review.sh` returns, and fails only if it could not run it at all.
 - `review.sh` writes to files and is never piped. Its exit code is captured directly.
@@ -186,7 +186,7 @@ Switch the review on. This phase starts from a fresh branch off `main` after the
   2. Check out `main` at the root.
   3. Check out `head.sha` with full history into `pr/`.
   4. `publish.sh start`.
-  5. The review action with `base: origin/main`.
+  5. The review action with `base: origin/main` and `head-sha` set to `head.sha`.
   6. `publish.sh result`, which runs unless the job was cancelled or `main` could not be checked out. Its exit code decides the check.
 - The secret is passed only to the review action. `actions/checkout` is pinned to v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`), because this workflow handles a secret.
 
@@ -345,16 +345,16 @@ If step 2 turns the check green, stop: the check must not become required until 
 
 #### Automated
 
-- [x] 1.1 Scripts parse with `bash -n`
-- [x] 1.2 Reviewer tests pass
-- [x] 1.3 Deliberate breaks turn tests red
-- [x] 1.4 `ci.yml` and `action.yml` parse as YAML
+- [x] 1.1 Scripts parse with `bash -n` — fa57ded
+- [x] 1.2 Reviewer tests pass — fa57ded
+- [x] 1.3 Deliberate breaks turn tests red — fa57ded
+- [x] 1.4 `ci.yml` and `action.yml` parse as YAML — fa57ded
 - [ ] 1.5 All CI jobs are green on the pull request, including `reviewer` and `dependencies`
 
 #### Manual
 
-- [x] 1.6 Dependency graph is on in the repository settings
-- [x] 1.7 Comment text for all four outcomes reads well
+- [x] 1.6 Dependency graph is on in the repository settings — fa57ded
+- [x] 1.7 Comment text for all four outcomes reads well — fa57ded
 - [ ] 1.8 First pull request merged and Azure deploy succeeded
 - [ ] 1.9 `reviewer` and `dependencies` added to the required checks
 

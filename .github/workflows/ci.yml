@@ -238,3 +238,5 @@ jobs:
       - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
+          # The default is only runtime, but development packages run in CI and in the deploy build.
+          fail-on-scopes: runtime, development, unknown
