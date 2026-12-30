@@ -1,6 +1,5 @@
 import type { CellKind, GeneratedMap } from "../api/client";
 import atlasIndex from "./tileset/scribble-atlas.json";
-import { mulberry32 } from "./prng";
 
 export const TILE_SIZE = 140;
 
@@ -67,7 +66,6 @@ export function drawOps(map: MapGrid): DrawOp[] {
   const floors: DrawOp[] = [];
   const walls: DrawOp[] = [];
   const doors: DrawOp[] = [];
-  const random = mulberry32(map.seed);
 
   for (let cellY = 0; cellY < height; cellY++) {
     for (let cellX = 0; cellX < width; cellX++) {
@@ -78,7 +76,7 @@ export function drawOps(map: MapGrid): DrawOp[] {
         // Every arena cell gets the decorative piece, so plain floors never do.
         floors.push({ piece: "tiles_decorative", rotation: 0, cellX, cellY });
       } else if (kind === "floor") {
-        const piece: Piece = random() < CRACKED_CHANCE ? "tiles_cracked" : "tiles";
+        const piece: Piece = Math.random() < CRACKED_CHANCE ? "tiles_cracked" : "tiles";
         floors.push({ piece, rotation: 0, cellX, cellY });
       } else {
         // Corridors and doors both lie on a plain tile; the door bar goes on top.

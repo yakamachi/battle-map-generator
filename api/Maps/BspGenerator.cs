@@ -107,7 +107,7 @@ public static class BspGenerator
 
         var rest = new Node(area with { Width = area.Width - arenaLeaf });
         var strip = new Node(area with { X = area.X + area.Width - arenaLeaf, Width = arenaLeaf });
-        if (rng.NextInt(0, 2) == 0)
+        if (Random.Shared.Next(2) == 0)
         {
             strip = new Node(area with { Width = arenaLeaf });
             rest = new Node(area with { X = area.X + arenaLeaf, Width = area.Width - arenaLeaf });
