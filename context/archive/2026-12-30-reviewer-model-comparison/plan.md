@@ -224,28 +224,28 @@ None. To go back to another model, change the two defaults, or set `REVIEW_MODEL
 
 #### Automated
 
-- [x] 1.1 All reviewer tests pass — 5b102bf
-- [x] 1.2 Shell scripts parse — 5b102bf
-- [x] 1.3 The harder sample applies, builds and has a proven missing migration — 5b102bf
-- [x] 1.4 promptfoo runs the whole set with a fake `claude`, and `--retry-errors` repeats only errors — 5b102bf
-- [x] 1.5 No known vulnerabilities in `reviewer/eval` — 5b102bf
-- [x] 1.6 No mention of `check.sh` outside `context/` — 5b102bf
-- [x] 1.7 One real trial with Sonnet finishes with three graded reviews — 5b102bf
+- [x] 1.1 All reviewer tests pass — 474febe
+- [x] 1.2 Shell scripts parse — 474febe
+- [x] 1.3 The harder sample applies, builds and has a proven missing migration — 474febe
+- [x] 1.4 promptfoo runs the whole set with a fake `claude`, and `--retry-errors` repeats only errors — 474febe
+- [x] 1.5 No known vulnerabilities in `reviewer/eval` — 474febe
+- [x] 1.6 No mention of `check.sh` outside `context/` — 474febe
+- [x] 1.7 One real trial with Sonnet finishes with three graded reviews — 474febe
 
 #### Manual
 
-- [x] 1.8 The three trial reviews make sense and are graded correctly — 5b102bf
-- [x] 1.9 The harder sample looks like a normal change and gives no hint of the bug — 5b102bf
+- [x] 1.8 The three trial reviews make sense and are graded correctly — 474febe
+- [x] 1.9 The harder sample looks like a normal change and gives no hint of the bug — 474febe
 
 ### Phase 2: Run it and choose the model
 
 #### Automated
 
-- [x] 2.1 `summary.mjs` finds exactly three graded reviews per model and sample, and names one model — bdf7391
-- [x] 2.2 The default model is the same in `review.sh`, `action.yml` and `RESULTS.md` — bdf7391
-- [x] 2.3 All reviewer tests pass — bdf7391
+- [x] 2.1 `summary.mjs` finds exactly three graded reviews per model and sample, and names one model — 474febe
+- [x] 2.2 The default model is the same in `review.sh`, `action.yml` and `RESULTS.md` — 474febe
+- [x] 2.3 All reviewer tests pass — 474febe
 
 #### Manual
 
-- [x] 2.4 Every miss was read and is a real miss — bdf7391
-- [x] 2.5 The owner agrees with the chosen model — bdf7391
+- [x] 2.4 Every miss was read and is a real miss — 474febe
+- [x] 2.5 The owner agrees with the chosen model — 474febe
