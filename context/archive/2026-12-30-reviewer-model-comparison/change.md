@@ -1,10 +1,10 @@
 ---
 change_id: reviewer-model-comparison
 title: Compare Claude models as the AI reviewer with promptfoo
-status: impl_reviewed
+status: archived
 created: 2026-12-30
 updated: 2026-12-30
-archived_at: null
+archived_at: 2026-12-30T16:57:22Z
 ---
 
 ## Notes
