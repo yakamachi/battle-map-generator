@@ -84,7 +84,7 @@ Every pull request to `main` runs these tests, plus screenshot comparisons and a
 
 ## Built with AI
 
-I built this project during the [10xDevs](https://10xdevs.pl) course, working with Claude Code from the first idea to deployment. The process is in the repository:
+Built with AI using a specialized development process. Its documents are in the repository:
 
 - [Product requirements](context/foundation/prd.md), [roadmap](context/foundation/roadmap.md), [infrastructure](context/foundation/infrastructure.md) and [test plan](context/foundation/test-plan.md) (partly in Polish)
 - [Plans and reviews of finished changes](context/archive/)
